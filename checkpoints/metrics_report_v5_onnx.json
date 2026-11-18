@@ -1,0 +1,58 @@
+{
+  "model": "xdata-unified-onnx-v5",
+  "onnx_int8_mb": 114.56,
+  "calibration": {
+    "backbone": "intfloat/multilingual-e5-small",
+    "max_len": 256,
+    "t2": 1.0,
+    "t1": 1.0,
+    "alpha": 0.45,
+    "default_abstain_l2": 0.24,
+    "default_abstain_l1": 0.5,
+    "hard_floor_l2": 0.16,
+    "span_threshold": -0.3
+  },
+  "lockbox_role_int8_onnx": {
+    "l1_acc": 0.9959,
+    "l2_acc": 0.9876,
+    "l2_macro_f1": 0.9805,
+    "tree_consistency": 1.0,
+    "conf70_cov": 0.9793,
+    "conf70_acc": 0.9968
+  },
+  "lockbox_oot_int8_onnx": {
+    "oot_n": 90,
+    "oot_rejection_recall": 0.9556,
+    "in_taxonomy_n": 964,
+    "in_taxonomy_retention": 0.9979,
+    "accepted_l2_acc": 0.9886
+  },
+  "lockbox_body_neural_int8_onnx": {
+    "term_p": 0.7929,
+    "term_r": 0.5742,
+    "term_f1": 0.6661,
+    "matched_assert_acc": 0.8819
+  },
+  "decisions_backfill_holdout": {
+    "v5_onnx_in_tax": {
+      "l1_acc": 0.9638,
+      "l2_acc": 0.9412,
+      "l2_macro_f1": 0.863,
+      "tree_consistency": 1.0,
+      "conf70_cov": 0.8733,
+      "conf70_acc": 0.9585
+    },
+    "v5_onnx_oot": {
+      "oot_n": 39,
+      "oot_rejection_recall": 0.7692,
+      "in_taxonomy_n": 221,
+      "in_taxonomy_retention": 0.9955,
+      "accepted_l2_acc": 0.9409
+    },
+    "v4_qnnpack_pos_acc": 0.8778,
+    "v4_qnnpack_pos_n": 221,
+    "v4_qnnpack_oot_recall": 0.7179,
+    "v4_qnnpack_oot_n": 39
+  },
+  "elapsed_sec": 387.0
+}

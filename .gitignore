@@ -1,0 +1,28 @@
+# Model weights, checkpoints & ONNX bundles (excluded from git)
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.onnx
+*.onnx.data
+*.npz
+onnx_bundle*/
+checkpoints/tokenizer/
+
+# Datasets, shadow logs & packaging archives
+data/
+shadow/
+*.jsonl
+*.tar.gz
+*.zip
+
+# Python & OS artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.venv/
+venv/
+.DS_Store
+*.log

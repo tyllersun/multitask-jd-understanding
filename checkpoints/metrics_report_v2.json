@@ -1,0 +1,248 @@
+{
+  "model_sizes_mb": {
+    "fp32_mb": 476.02,
+    "int8_qnnpack_mb": 127.07
+  },
+  "calibration": {
+    "backbone": "intfloat/multilingual-e5-small",
+    "max_len": 256,
+    "t2": 1.0,
+    "t1": 1.0,
+    "alpha": 0.45,
+    "span_threshold": 0.0
+  },
+  "lockbox_test": {
+    "role_fp32": {
+      "l1_acc": 0.9938,
+      "l2_acc": 0.9907,
+      "l2_macro_f1": 0.9855,
+      "tree_consistency": 1.0,
+      "conf70_cov": 0.9834,
+      "conf70_acc": 0.9979,
+      "tail_l2_acc": 0.9846,
+      "tail_n": 65
+    },
+    "role_int8_qnnpack": {
+      "l1_acc": 0.9927,
+      "l2_acc": 0.9896,
+      "l2_macro_f1": 0.9759,
+      "tree_consistency": 1.0,
+      "conf70_cov": 0.971,
+      "conf70_acc": 0.9968,
+      "tail_l2_acc": 0.9846,
+      "tail_n": 65
+    },
+    "role_blind_title_body_only_int8": {
+      "l1_acc": 0.899,
+      "l2_acc": 0.8104,
+      "l2_macro_f1": 0.757,
+      "tree_consistency": 1.0,
+      "conf70_cov": 0.7198,
+      "conf70_acc": 0.9378
+    },
+    "chunk_span_fp32": {
+      "proposal_p": 0.8176,
+      "proposal_r": 0.5328,
+      "proposal_f1": 0.6452,
+      "exact_cat_p": 0.7241,
+      "exact_cat_r": 0.4719,
+      "exact_cat_f1": 0.5714,
+      "matched_cat_acc": 0.8857,
+      "matched_assert_acc": 0.9059
+    },
+    "chunk_span_int8_qnnpack": {
+      "proposal_p": 0.7774,
+      "proposal_r": 0.539,
+      "proposal_f1": 0.6366,
+      "exact_cat_p": 0.6838,
+      "exact_cat_r": 0.4741,
+      "exact_cat_f1": 0.5599,
+      "matched_cat_acc": 0.8796,
+      "matched_assert_acc": 0.9033
+    },
+    "e2e_full_body_neural_int8": {
+      "term_p": 0.7886,
+      "term_r": 0.5489,
+      "term_f1": 0.6473,
+      "exact_term_cat_p": 0.6912,
+      "exact_term_cat_r": 0.4811,
+      "exact_term_cat_f1": 0.5674,
+      "matched_assertion_acc": 0.8654,
+      "matched_assertion_macro_f1": 0.8013,
+      "hallucination_rate": 0.0,
+      "per_category": {
+        "business": {
+          "p": 0.5406,
+          "r": 0.1503,
+          "f1": 0.2352,
+          "support": 1018
+        },
+        "cloud": {
+          "p": 0.6972,
+          "r": 0.5661,
+          "f1": 0.6249,
+          "support": 484
+        },
+        "data": {
+          "p": 0.7417,
+          "r": 0.6562,
+          "f1": 0.6963,
+          "support": 1050
+        },
+        "database": {
+          "p": 0.6667,
+          "r": 0.6579,
+          "f1": 0.6622,
+          "support": 605
+        },
+        "design": {
+          "p": 0.7958,
+          "r": 0.5469,
+          "f1": 0.6483,
+          "support": 1119
+        },
+        "devops": {
+          "p": 0.7917,
+          "r": 0.6602,
+          "f1": 0.72,
+          "support": 668
+        },
+        "framework": {
+          "p": 0.6237,
+          "r": 0.5681,
+          "f1": 0.5946,
+          "support": 639
+        },
+        "hardware": {
+          "p": 0.5049,
+          "r": 0.2796,
+          "f1": 0.3599,
+          "support": 930
+        },
+        "language": {
+          "p": 0.8223,
+          "r": 0.6267,
+          "f1": 0.7113,
+          "support": 1093
+        },
+        "office": {
+          "p": 0.895,
+          "r": 0.5912,
+          "f1": 0.7121,
+          "support": 548
+        },
+        "other": {
+          "p": 0.3641,
+          "r": 0.2222,
+          "f1": 0.2759,
+          "support": 1580
+        },
+        "security": {
+          "p": 0.4728,
+          "r": 0.3991,
+          "f1": 0.4328,
+          "support": 218
+        },
+        "soft_skill": {
+          "p": 0.8931,
+          "r": 0.5943,
+          "f1": 0.7137,
+          "support": 1336
+        }
+      }
+    },
+    "e2e_full_body_hybrid_int8": {
+      "term_p": 0.8087,
+      "term_r": 0.6236,
+      "term_f1": 0.7042,
+      "exact_term_cat_p": 0.7182,
+      "exact_term_cat_r": 0.5538,
+      "exact_term_cat_f1": 0.6254,
+      "matched_assertion_acc": 0.879,
+      "matched_assertion_macro_f1": 0.8173,
+      "hallucination_rate": 0.0,
+      "per_category": {
+        "business": {
+          "p": 0.6338,
+          "r": 0.2397,
+          "f1": 0.3478,
+          "support": 1018
+        },
+        "cloud": {
+          "p": 0.7264,
+          "r": 0.6529,
+          "f1": 0.6877,
+          "support": 484
+        },
+        "data": {
+          "p": 0.766,
+          "r": 0.7514,
+          "f1": 0.7587,
+          "support": 1050
+        },
+        "database": {
+          "p": 0.6969,
+          "r": 0.7372,
+          "f1": 0.7165,
+          "support": 605
+        },
+        "design": {
+          "p": 0.8121,
+          "r": 0.6256,
+          "f1": 0.7067,
+          "support": 1119
+        },
+        "devops": {
+          "p": 0.8104,
+          "r": 0.7934,
+          "f1": 0.8018,
+          "support": 668
+        },
+        "framework": {
+          "p": 0.6446,
+          "r": 0.6244,
+          "f1": 0.6343,
+          "support": 639
+        },
+        "hardware": {
+          "p": 0.5423,
+          "r": 0.3312,
+          "f1": 0.4112,
+          "support": 930
+        },
+        "language": {
+          "p": 0.8391,
+          "r": 0.7063,
+          "f1": 0.767,
+          "support": 1093
+        },
+        "office": {
+          "p": 0.8973,
+          "r": 0.6697,
+          "f1": 0.767,
+          "support": 548
+        },
+        "other": {
+          "p": 0.3978,
+          "r": 0.2551,
+          "f1": 0.3108,
+          "support": 1580
+        },
+        "security": {
+          "p": 0.4921,
+          "r": 0.4312,
+          "f1": 0.4597,
+          "support": 218
+        },
+        "soft_skill": {
+          "p": 0.9029,
+          "r": 0.6609,
+          "f1": 0.7632,
+          "support": 1336
+        }
+      }
+    }
+  },
+  "cpu_end_to_end_latency_ms_per_job": 104.39,
+  "total_wall_seconds": 6229.7
+}

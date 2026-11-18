@@ -1,0 +1,154 @@
+{
+  "model": "xdata-unified-onnx-v6",
+  "onnx_int8_mb": 114.51,
+  "calibration": {
+    "backbone": "intfloat/multilingual-e5-small",
+    "max_len": 256,
+    "t2": 0.7831,
+    "t1": 1.1378,
+    "alpha": 0.0585,
+    "default_abstain_l2": 0.28,
+    "default_abstain_l1": 0.55,
+    "hard_floor_l2": 0.18,
+    "span_threshold": -0.15
+  },
+  "lockbox_role_int8_onnx": {
+    "l1_acc": 0.9886,
+    "l2_acc": 0.9834,
+    "l2_macro_f1": 0.9794,
+    "tree_consistency": 1.0,
+    "conf70_cov": 0.9834,
+    "conf70_acc": 0.9916
+  },
+  "lockbox_oot_int8_onnx": {
+    "oot_n": 90,
+    "oot_rejection_recall": 0.9111,
+    "in_taxonomy_n": 964,
+    "in_taxonomy_retention": 0.9813,
+    "accepted_l2_acc": 0.9863
+  },
+  "lockbox_body_neural_int8_onnx": {
+    "term_p": 0.8318,
+    "term_r": 0.5578,
+    "term_f1": 0.6678,
+    "matched_assert_acc": 0.885
+  },
+  "step1_decisions_backfill_holdout_v6": {
+    "v5_onnx_in_tax": {
+      "l1_acc": 0.9864,
+      "l2_acc": 0.9548,
+      "l2_macro_f1": 0.8535,
+      "tree_consistency": 1.0,
+      "conf70_cov": 0.9321,
+      "conf70_acc": 0.9854
+    },
+    "v5_onnx_oot": {
+      "oot_n": 39,
+      "oot_rejection_recall": 0.7949,
+      "in_taxonomy_n": 221,
+      "in_taxonomy_retention": 0.991,
+      "accepted_l2_acc": 0.9589
+    }
+  },
+  "step3_yellow_hard_holdout_v5": {
+    "total_n": 1668,
+    "gold90": {
+      "pos_n": 753,
+      "pos_top1_acc": 0.5923,
+      "pos_green_cov": 0.1288,
+      "pos_green_prec": 0.8144,
+      "pos_false_red": 1,
+      "oot_n": 290,
+      "oot_red_catch_rate": 0.031,
+      "oot_false_green": 4
+    },
+    "silver85": {
+      "pos_n": 419,
+      "pos_top1_acc": 0.4916,
+      "pos_green_cov": 0.1122,
+      "pos_green_prec": 0.8298,
+      "pos_false_red": 3,
+      "oot_n": 206,
+      "oot_red_catch_rate": 0.034,
+      "oot_false_green": 8
+    }
+  },
+  "step3_yellow_hard_holdout_v6": {
+    "total_n": 1668,
+    "autonomous_resolved_rate": 0.4281,
+    "yellow_fallback_rate": 0.5719,
+    "top10_confusions": [
+      [
+        "food_service_worker->retail_associate",
+        13
+      ],
+      [
+        "food_service_worker->store_manager",
+        9
+      ],
+      [
+        "food_service_worker->cook",
+        9
+      ],
+      [
+        "sales->retail_associate",
+        6
+      ],
+      [
+        "facilities_engineer->equipment_engineer",
+        6
+      ],
+      [
+        "retail_associate->food_service_worker",
+        6
+      ],
+      [
+        "backend_engineer->software_engineer",
+        5
+      ],
+      [
+        "sales->administrative_assistant",
+        4
+      ],
+      [
+        "production_operator->warehouse_operator",
+        4
+      ],
+      [
+        "sales->marketing",
+        4
+      ]
+    ],
+    "all": {
+      "pos_n": 1172,
+      "pos_top1_acc": 0.8242,
+      "pos_green_cov": 0.3746,
+      "pos_green_prec": 0.9499,
+      "pos_false_red": 38,
+      "oot_n": 496,
+      "oot_red_catch_rate": 0.4093,
+      "oot_false_green": 34
+    },
+    "gold90": {
+      "pos_n": 753,
+      "pos_top1_acc": 0.8712,
+      "pos_green_cov": 0.4037,
+      "pos_green_prec": 0.9507,
+      "pos_false_red": 16,
+      "oot_n": 290,
+      "oot_red_catch_rate": 0.4586,
+      "oot_false_green": 20
+    },
+    "silver85": {
+      "pos_n": 419,
+      "pos_top1_acc": 0.7399,
+      "pos_green_cov": 0.3222,
+      "pos_green_prec": 0.9481,
+      "pos_false_red": 22,
+      "oot_n": 206,
+      "oot_red_catch_rate": 0.3398,
+      "oot_false_green": 14
+    }
+  },
+  "elapsed_sec": 3501.7
+}

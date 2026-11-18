@@ -1,0 +1,258 @@
+{
+  "model_sizes_mb": {
+    "fp32_mb": 476.03,
+    "int8_qnnpack_mb": 127.08
+  },
+  "calibration": {
+    "backbone": "intfloat/multilingual-e5-small",
+    "max_len": 256,
+    "t2": 1.0,
+    "t1": 1.0,
+    "alpha": 0.4054,
+    "default_abstain_l2": 0.26,
+    "default_abstain_l1": 0.55,
+    "hard_floor_l2": 0.18,
+    "span_threshold": 0.45
+  },
+  "lockbox_test": {
+    "role_fp32": {
+      "l1_acc": 0.9959,
+      "l2_acc": 0.9927,
+      "l2_macro_f1": 0.9829,
+      "tree_consistency": 1.0,
+      "conf70_cov": 0.9876,
+      "conf70_acc": 0.9968,
+      "tail_l2_acc": 0.9846,
+      "tail_n": 65
+    },
+    "role_int8_qnnpack": {
+      "l1_acc": 0.9907,
+      "l2_acc": 0.9865,
+      "l2_macro_f1": 0.9677,
+      "tree_consistency": 1.0,
+      "conf70_cov": 0.973,
+      "conf70_acc": 0.9989,
+      "tail_l2_acc": 0.9692,
+      "tail_n": 65
+    },
+    "role_blind_title_body_only_int8": {
+      "l1_acc": 0.9003,
+      "l2_acc": 0.8172,
+      "l2_macro_f1": 0.7656,
+      "tree_consistency": 1.0,
+      "conf70_cov": 0.756,
+      "conf70_acc": 0.9396
+    },
+    "oot_eval_int8": {
+      "oot_n": 90,
+      "oot_rejection_recall": 0.9222,
+      "in_taxonomy_n": 964,
+      "in_taxonomy_retention": 1.0,
+      "accepted_l2_acc": 0.9865
+    },
+    "chunk_span_fp32": {
+      "proposal_p": 0.8146,
+      "proposal_r": 0.5309,
+      "proposal_f1": 0.6429,
+      "exact_cat_p": 0.7191,
+      "exact_cat_r": 0.4686,
+      "exact_cat_f1": 0.5675,
+      "matched_cat_acc": 0.8827,
+      "matched_assert_acc": 0.913
+    },
+    "chunk_span_int8_qnnpack": {
+      "proposal_p": 0.7817,
+      "proposal_r": 0.5321,
+      "proposal_f1": 0.6332,
+      "exact_cat_p": 0.6883,
+      "exact_cat_r": 0.4686,
+      "exact_cat_f1": 0.5576,
+      "matched_cat_acc": 0.8806,
+      "matched_assert_acc": 0.9103
+    },
+    "e2e_full_body_neural_int8": {
+      "term_p": 0.7985,
+      "term_r": 0.5497,
+      "term_f1": 0.6511,
+      "exact_term_cat_p": 0.7028,
+      "exact_term_cat_r": 0.4838,
+      "exact_term_cat_f1": 0.5731,
+      "matched_assertion_acc": 0.9008,
+      "matched_assertion_macro_f1": 0.8478,
+      "hallucination_rate": 0.0,
+      "per_category": {
+        "business": {
+          "p": 0.642,
+          "r": 0.2676,
+          "f1": 0.3777,
+          "support": 1622
+        },
+        "cloud": {
+          "p": 0.6261,
+          "r": 0.5265,
+          "f1": 0.572,
+          "support": 264
+        },
+        "data": {
+          "p": 0.7525,
+          "r": 0.6535,
+          "f1": 0.6995,
+          "support": 935
+        },
+        "database": {
+          "p": 0.5874,
+          "r": 0.6942,
+          "f1": 0.6364,
+          "support": 363
+        },
+        "design": {
+          "p": 0.7823,
+          "r": 0.4992,
+          "f1": 0.6095,
+          "support": 655
+        },
+        "devops": {
+          "p": 0.8412,
+          "r": 0.6993,
+          "f1": 0.7637,
+          "support": 409
+        },
+        "framework": {
+          "p": 0.6618,
+          "r": 0.5647,
+          "f1": 0.6094,
+          "support": 402
+        },
+        "hardware": {
+          "p": 0.6391,
+          "r": 0.3862,
+          "f1": 0.4814,
+          "support": 1678
+        },
+        "language": {
+          "p": 0.7881,
+          "r": 0.6966,
+          "f1": 0.7395,
+          "support": 1025
+        },
+        "office": {
+          "p": 0.8914,
+          "r": 0.6672,
+          "f1": 0.7632,
+          "support": 652
+        },
+        "other": {
+          "p": 0.3535,
+          "r": 0.2204,
+          "f1": 0.2715,
+          "support": 1620
+        },
+        "security": {
+          "p": 0.5515,
+          "r": 0.4412,
+          "f1": 0.4902,
+          "support": 170
+        },
+        "soft_skill": {
+          "p": 0.936,
+          "r": 0.6172,
+          "f1": 0.7439,
+          "support": 1753
+        }
+      }
+    },
+    "e2e_full_body_hybrid_int8": {
+      "term_p": 0.8186,
+      "term_r": 0.6292,
+      "term_f1": 0.7115,
+      "exact_term_cat_p": 0.7295,
+      "exact_term_cat_r": 0.5607,
+      "exact_term_cat_f1": 0.6341,
+      "matched_assertion_acc": 0.9104,
+      "matched_assertion_macro_f1": 0.8611,
+      "hallucination_rate": 0.0,
+      "per_category": {
+        "business": {
+          "p": 0.6972,
+          "r": 0.3748,
+          "f1": 0.4876,
+          "support": 1622
+        },
+        "cloud": {
+          "p": 0.6468,
+          "r": 0.5758,
+          "f1": 0.6092,
+          "support": 264
+        },
+        "data": {
+          "p": 0.7784,
+          "r": 0.7551,
+          "f1": 0.7666,
+          "support": 935
+        },
+        "database": {
+          "p": 0.6102,
+          "r": 0.7548,
+          "f1": 0.6749,
+          "support": 363
+        },
+        "design": {
+          "p": 0.8112,
+          "r": 0.5969,
+          "f1": 0.6878,
+          "support": 655
+        },
+        "devops": {
+          "p": 0.8426,
+          "r": 0.8117,
+          "f1": 0.8269,
+          "support": 409
+        },
+        "framework": {
+          "p": 0.6777,
+          "r": 0.6119,
+          "f1": 0.6431,
+          "support": 402
+        },
+        "hardware": {
+          "p": 0.6714,
+          "r": 0.4553,
+          "f1": 0.5426,
+          "support": 1678
+        },
+        "language": {
+          "p": 0.8082,
+          "r": 0.7893,
+          "f1": 0.7986,
+          "support": 1025
+        },
+        "office": {
+          "p": 0.8948,
+          "r": 0.7439,
+          "f1": 0.8124,
+          "support": 652
+        },
+        "other": {
+          "p": 0.3801,
+          "r": 0.2457,
+          "f1": 0.2985,
+          "support": 1620
+        },
+        "security": {
+          "p": 0.596,
+          "r": 0.5294,
+          "f1": 0.5607,
+          "support": 170
+        },
+        "soft_skill": {
+          "p": 0.9421,
+          "r": 0.6959,
+          "f1": 0.8005,
+          "support": 1753
+        }
+      }
+    }
+  },
+  "cpu_end_to_end_latency_ms_per_job": 113.29,
+  "total_wall_seconds": 4063.3
+}

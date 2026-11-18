@@ -1,0 +1,11 @@
+{
+  "backbone": "intfloat/multilingual-e5-small",
+  "max_len": 256,
+  "t2": 1.0,
+  "t1": 1.0,
+  "alpha": 0.4054,
+  "default_abstain_l2": 0.26,
+  "default_abstain_l1": 0.55,
+  "hard_floor_l2": 0.18,
+  "span_threshold": 0.45
+}
