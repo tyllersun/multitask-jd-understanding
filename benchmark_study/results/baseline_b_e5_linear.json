@@ -1,0 +1,19 @@
+{
+  "l1_acc": 0.9089,
+  "l2_acc": 0.8417,
+  "l2_macro_f1": 0.7019,
+  "new18_l2_acc": 0.8833,
+  "long_l2_acc": 0.8377,
+  "ultra_long_l2_acc": 0.8453,
+  "ultra_long_n": 265,
+  "conf70_cov": 0.0,
+  "conf70_acc": 0.0,
+  "oot_rejection_recall": 0.6707,
+  "in_taxonomy_retention": 0.6342,
+  "accepted_l2_acc": 0.9217,
+  "model": "Baseline B: E5-small + Flat Linear Head (1 win)",
+  "backbone": "intfloat/multilingual-e5-small",
+  "params_m": 117.69,
+  "gpu_latency_ms_per_doc": 3.632,
+  "train_elapsed_sec": 743.7
+}

@@ -1,0 +1,21 @@
+{
+  "model": "Baseline C: E5-small + Standard 35-Tag BIO (1 win)",
+  "backbone": "intfloat/multilingual-e5-small",
+  "params_m": 117.67,
+  "test_docs": 1997,
+  "term_p": 0.5239,
+  "term_r": 0.0391,
+  "term_f1": 0.0727,
+  "exact_term_cat_f1": 0.0301,
+  "ascii_r": 0.1072,
+  "cjk_r": 0.0005,
+  "matched_assert_acc": 0.6541,
+  "weak_domain_recall": {
+    "healthcare_clinical": 0.0,
+    "finance_legal": 0.0,
+    "construction_mep": 0.0,
+    "business": 0.0162
+  },
+  "gpu_latency_ms_per_doc": 3.184,
+  "train_elapsed_sec": 752.9
+}

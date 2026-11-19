@@ -1,0 +1,42 @@
+{
+  "role_test": {
+    "l1_acc": 0.9391,
+    "l2_acc": 0.9065,
+    "l2_macro_f1": 0.8744,
+    "new18_l2_acc": 0.9284,
+    "long_l2_acc": 0.9069,
+    "ultra_long_l2_acc": 0.9245,
+    "ultra_long_n": 265,
+    "conf70_cov": 0.8977,
+    "conf70_acc": 0.9485,
+    "oot_rejection_recall": 0.8293,
+    "in_taxonomy_retention": 0.8587,
+    "accepted_l2_acc": 0.9552,
+    "model": "Baseline D: XLM-R-base (278M) + Flat Linear Role",
+    "backbone": "xlm-roberta-base",
+    "params_m": 278.11,
+    "gpu_latency_ms_per_doc": 7.465,
+    "train_elapsed_sec": 1698.6
+  },
+  "skill_test": {
+    "model": "Baseline D: XLM-R-base (278M) + BIO Skill",
+    "backbone": "xlm-roberta-base",
+    "params_m": 278.07,
+    "test_docs": 1997,
+    "term_p": 0.5195,
+    "term_r": 0.3337,
+    "term_f1": 0.4064,
+    "exact_term_cat_f1": 0.3655,
+    "ascii_r": 0.4995,
+    "cjk_r": 0.2399,
+    "matched_assert_acc": 0.7551,
+    "weak_domain_recall": {
+      "healthcare_clinical": 0.3667,
+      "finance_legal": 0.0838,
+      "construction_mep": 0.1522,
+      "business": 0.2007
+    },
+    "gpu_latency_ms_per_doc": 7.006,
+    "train_elapsed_sec": 1736.9
+  }
+}
