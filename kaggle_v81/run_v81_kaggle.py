@@ -76,12 +76,23 @@ def main():
     env['CUDA_VISIBLE_DEVICES'] = '0'
     env['PYTORCH_CUDA_ALLOC_CONF'] = 'expandable_segments:True'
 
-    # 1. Train V8.1 on Tesla T4 (4200 steps, max 12 windows/microbatch keeps peak VRAM ~2.5GB on 16GB T4)
+    # 1. Train V8.1 on Tesla T4 (5000 steps, max 12 windows/microbatch keeps peak VRAM ~2.5GB on 16GB T4)
     _run(
-        [sys.executable, '-u', 'train_v8.py', '--steps', '4200', '--eval-every', '700', '--mps-max-windows', '12'],
+        [sys.executable, '-u', 'train_v8.py', '--steps', '5000', '--eval-every', '1000', '--mps-max-windows', '12'],
         cwd=distill_dir,
         env=env,
     )
+
+    # Save trained PyTorch checkpoints to /kaggle/working immediately before export so weights are never lost
+    if OUT_DIR.exists():
+        shutil.rmtree(OUT_DIR)
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    ckpt_dir = distill_dir / 'checkpoints'
+    for fname in ('xdata_unified_fp32_v8.pt', 'xdata_unified_v8_trainable.pt'):
+        src = ckpt_dir / fname
+        if src.exists():
+            shutil.copy2(src, OUT_DIR / fname)
+            print(f'[KaggleV8.1] Preserved checkpoint -> {OUT_DIR / fname}', flush=True)
 
     # 2. Export ONNX FP32 -> Parity check -> INT8 quantize -> float64 calibration -> full eval report
     _run(
@@ -90,15 +101,8 @@ def main():
         env=env,
     )
 
-    # 3. Stage clean downloadable outputs under /kaggle/working/v81_outputs/
-    if OUT_DIR.exists():
-        shutil.rmtree(OUT_DIR)
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-
-    ckpt_dir = distill_dir / 'checkpoints'
+    # 3. Stage final export artifacts under /kaggle/working/v81_outputs/
     for fname in (
-        'xdata_unified_fp32_v8.pt',
-        'xdata_unified_v8_trainable.pt',
         'calibration_v8.json',
         'metrics_report_v8_onnx.json',
     ):

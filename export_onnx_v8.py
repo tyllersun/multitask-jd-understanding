@@ -601,7 +601,9 @@ def main():
     s_idx = torch.tensor([6, 8, 10], dtype=torch.long)
     e_idx = torch.tensor([7, 10, 11], dtype=torch.long)
     with torch.no_grad():
-        pt_cat_p, pt_asrt_p = base.forward_span_details(h_p, zl_p, s_idx, e_idx)
+        pt_cat_p, pt_asrt_p = base.span_head.forward_span_details(
+            h_p.unsqueeze(0), zl_p.unsqueeze(0), torch.zeros_like(s_idx), s_idx, e_idx,
+        )
     np_cat_p, np_asrt_p = _numpy_span_details_v7(
         h_p.numpy(), zl_p.numpy(), s_idx.numpy(), e_idx.numpy(), sp_weights_parity,
     )
@@ -621,9 +623,13 @@ def main():
     t2, t1, alpha, dl2, dl1, fl2 = calibrate_role_params_v7(va_l2, va_l1, va_y2, v8_vocab)
     rc_thresholds, rc_curve = optimize_risk_coverage_thresholds(va_l2, va_l1, va_y2, v8_vocab, t2=t2, t1=t1, alpha=alpha)
 
-    # 2. Calibrate Skill Span Threshold on Unseen-Company Body Val
+    # 2. Calibrate Skill Span Threshold on Balanced Unseen-Company Body Val (ASCII + CJK/v8.1)
     body_rows = load_jsonl(BODIES_V8_PATH)
-    body_va_raw = [r for r in body_rows if r['split'] == 'val'][:350]
+    body_va_all = [r for r in body_rows if r['split'] == 'val']
+    import random as _random
+    _rng_va = _random.Random(2028)
+    _rng_va.shuffle(body_va_all)
+    body_va_raw = body_va_all[:450]
     body_te_raw = [r for r in body_rows if r['split'] == 'test']
     va_cache = _collect_ort_body_cache_v8(evaluator, body_va_raw, tokenizer, pad_id=pad_id, lexicon=lexicon, min_score_cache=-0.50)
 
