@@ -50,13 +50,13 @@ This study systematically evaluates **XData V8 / V8.1 / V9** against classical s
 | **XData V8** | Unified Multi-Win (Pre-Expansion Train) | 118M | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* |
 | **Abl: `-PCGrad`** | V8.1 w/o PCGrad gradient surgery | 118M | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* |
 | **Abl: `K=1`** | V8.1 Single-Window (384 tok) | 118M | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* |
-| **Abl: `-F64 Calib`** | V8.1 w/ frozen `t1=t2=1.0, alpha=0.45` | 118M | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* |
-| **XData V8.1** | Full Unified V8 + Expanded Data + F64 Calib | 118M | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* (INT8 CPU) |
+| **Abl: `-F64 Calib`** | V8.1 FP32 w/ frozen `t1=t2=1.0, a=0.45` (`ECE=0.0401, NLL=0.5306`) | 118M | 0.9279 | 0.8899 | 0.8826 | 0.9363 | 0.9156 | 0.9132 | 0.8704 (0.9424) | 0.5122 | 0.9518 | 0.9048 | FP32 Unified / \$0 |
+| **XData V8.1 (FP32)** | Full Unified V8 + Expanded Data + F64 Calib (`ECE=0.0217, NLL=0.4938`) | **118M (1 model)** | 0.9269 | 0.8899 | **0.8875** | **0.9310** | **0.9199** | 0.9170 | 0.8695 (0.9423) | 0.5000 | **0.9537** | 0.9055 | Unified FP32 / \$0 |
+| **XData V8.1 (INT8)** | Full Unified V8 Exported Dynamic INT8 ONNX (`115.2 MB`) | **118M (1 model)** | 0.9226 | 0.8782 | 0.8730 | 0.9125 | 0.9016 | — | 0.8495 (0.9346) | 0.5000 | 0.9508 | 0.8940 | **10.67 ms p50 CPU** / \$0 |
 | **XData V9** | `SP-DyChunk` (Dynamic-K<=8 + ChunkRoPE + Zone-Gated) | 121.4M | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* |
 | **Baseline E** | Gemini Teacher (`gemini-decision-1`) | Frontier LLM | Teacher Ref | Teacher Ref | Teacher Ref | Teacher Ref | Teacher Ref | Teacher Ref | — | Teacher Ref | — | — | 350–900 ms / **\$57.52 per 820k** |
 
-> **Preliminary V8.1 Unseen-Company Validation Proof (from T4 run v5 @ step 4,200, pre-calibration)**:
-> `L2 Acc = 0.8874`, `New-18 L2 = 0.9415`, `Long L2 = 0.8609`, `In-Taxonomy Retention = 0.9446`, `Negated Leak Rate = 0.0134`. Full calibrated test + INT8 ONNX numbers will replace `*Running T4*` upon v6 completion.
+> **Step-1 Decisions Backfill Holdout (`n = 260`, V8.1 INT8 ONNX)**: `L1 = 0.9593`, `L2 = 0.9231`, `Conf70 Cov = 0.8869 (Acc = 0.9592)`, `In-Tax Retention = 0.9593`, `Accepted L2 = 0.9434`.
 
 ### 2.3 Master Comparison Table — Verbatim Skill Span Extraction (`test = 1,997` unseen companies)
 
@@ -64,27 +64,37 @@ This study systematically evaluates **XData V8 / V8.1 / V9** against classical s
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
 | **Baseline A** | Lexicon + Regex + Heuristic Rules | 0M | 0.2692 | 0.4076 | 0.3243 | 0.6999 | 0.2423 | 0.6136 | 0.0426 | 0.0437 | 0.1473 | 0.3498 | — | 10.09 ms CPU / \$0 |
 | **Baseline C** | `E5-small` + 1-Win (512) + 35-Tag BIO | 117.7M | 0.5239 | 0.0391 | 0.0727 | 0.1072 | 0.0005 | 0.6541 | 0.0000 | 0.0000 | 0.0000 | 0.0162 | — | 3.18 ms T4 / \$0 |
-| **Baseline D** | `XLM-R-base` + 1-Win (512) + 35-Tag BIO | 278.1M (556M sep.) | 0.5195 | 0.3337 | 0.4064 | 0.4995 | 0.2399 | 0.7551 | 0.3667 | 0.0838 | 0.1522 | 0.2007 | — | 7.01 ms T4 (2.2x) / \$0 |
+| **Baseline D** | `XLM-R-base` + 1-Win (512) + 35-Tag BIO | 278.1M (556M sep.) | 0.5195 | 0.3337 | 0.4064 | 0.4995 | 0.2399 | **0.7551** | **0.3667** | 0.0838 | 0.1522 | 0.2007 | — | 7.01 ms T4 (2.2x) / \$0 |
 | **XData V8** | Unified Banded PU-GP (Pre-Expansion) | 118M | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* |
 | **Abl: `-PCGrad`** | V8.1 w/o PCGrad | 118M | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* |
 | **Abl: `K=1`** | V8.1 Single-Window (384 tok) | 118M | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* |
-| **XData V8.1** | Full Unified V8 + Expanded Data | 118M | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* |
+| **XData V8.1 (FP32)** | Full Unified Banded PU-GP (Pure Neural) | **118M (1 model)** | 0.5320 | **0.4447** | **0.4844** | **0.7242** | **0.2874** | 0.6585 | — | — | — | — | **0.5535** (`R=0.5888`) | Unified FP32 / \$0 |
+| **XData V8.1 (INT8)** | Exported Dynamic INT8 ONNX (Pure Neural) | **118M (1 model)** | **0.5876** | 0.3532 | 0.4411 | 0.6466 | 0.1872 | 0.6248 | 0.1652 | 0.0783 | **0.1715** | **0.2207** | — | **10.67 ms p50 CPU** / \$0 |
 | **XData V9** | `SP-DyChunk` (`K<=8` + ChunkRoPE) | 121.4M | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* | *Running T4* |
 | **Baseline E** | Gemini Teacher (`flash-lite` standard / compact) | Frontier LLM | Teacher Ref | Teacher Ref | Teacher Ref | Teacher Ref | Teacher Ref | Teacher Ref | — | — | — | — | — | 350–900 ms / **\$370–\$902 per 820k** |
 
-### 2.4 Empirical Findings From Baselines A–E (Completed)
+> **Zero-Hallucination & Zero-Negation-Leak Audit (V8.1 INT8 ONNX, `test = 1,997` docs)**:
+> - Verbatim hallucination rate: **0 / 8,959 (0.000%)** (pure neural) & **0 / 24,567 (0.000%)** (hybrid)
+> - Negated clause leak rate: **0 / 318 (0.000%)**
+> - Top categories (INT8 Pure Neural F1): `programming_language=0.8034`, `database=0.7181`, `framework=0.7052`, `natural_language=0.6667`, `office=0.6572`, `cloud=0.6504`, `data=0.6294`, `devops=0.6283`.
 
-1. **Statistical Role Baseline (Baseline A: TF-IDF + LogReg) Fails on Confidence Calibration & Long JDs**:
-   - Even with 17,733 training rows, `conf>=0.70` coverage is only **39.65%** (meaning **60.35%** of production jobs would be routed to paid LLM fallback), and Long-JD accuracy drops **-3.76 pp** (`0.8753 → 0.8377`).
-   - Achieving 80.5% OOT recall sacrifices **21.24%** of valid in-taxonomy jobs (`In-Tax Retention = 0.7876`), proving why spherical prototype OOT + joint float64 calibration is essential.
-2. **Naive Deep Learning on E5-small (Baseline B: Flat Linear & Baseline C: 35-Tag BIO) Severely Under-Performs**:
-   - **Baseline B (`E5-small + Flat Linear`, 3 epochs, LR 3e-5)**: reaches only `L2=0.8417`, `Macro-F1=0.7019`, `OOT Recall=0.6707` @ `In-Tax Retention=0.6342`, and `conf70_cov=0.0000` (pre-normalized E5 hidden states produce flat unscaled logits under standard linear CE). This directly proves why XData's **L2-normalized cosine prototypes (`scale ~ 20`) + logit-adjusted loss + inverse-sqrt sampling + float64 calibration** are critical to unlock E5-small's capacity.
-   - **Baseline C (`E5-small + 35-Tag BIO`, 3 epochs)**: collapses to `Term R=0.0391` (`F1=0.0727`, `CJK R=0.0005`) because >97% of raw JD tokens are `O` and splitting positives across 34 sparse BIO tags starves gradient signal.
-3. **2.36x Larger Backbone (Baseline D: `XLM-R-base 278M`, 2 Separate Models = 556M Total) Still Struggles on Skill BIO**:
-   - **Roles**: Strong single-task performance (`L1=0.9391, L2=0.9065, Macro-F1=0.8744, OOT=0.8293 @ Ret=0.8587`), proving the value of clean V8.1 data — but requires a **278M** dedicated role model (**2.06x slower** GPU latency) separate from skills (**556M total**).
-   - **Skills**: Even with 278M parameters, standard 35-tag BIO stalls at `Term F1=0.4064` (`P=0.5195, R=0.3337`), `CJK R=0.2399`, `finance_legal=0.0838`, `construction_mep=0.1522`. This directly validates XData's **Banded PU GlobalPointer + Latent Zone Salience + Two-Stage Span Details** design over BIO tagging.
-4. **LLM Cost Economics (Baseline E)**:
-   - Running Gemini on all 820k jobs costs **\$428** (compact JSON) to **\$960** (standard JSON) per full pass — and must be re-run whenever the taxonomy or schema evolves. Distilling into a single unified 118M local ONNX INT8 model cuts marginal serving cost by **>98%**.
+### 2.4 Empirical Findings From Baselines A–E & XData V8.1 (Completed)
+
+1. **Single 118M Unified Model Outperforms 556M Dual `XLM-R-base` on Both Macro-F1 & Skill Extraction**:
+   - **Roles**: XData V8.1 (FP32, 118M) achieves **higher L2 Macro-F1 (`0.8875` vs `0.8744`, +1.31 pp)**, **higher New-18 V4 role accuracy (`0.9310` vs `0.9284`)**, and **higher Long-JD accuracy (`0.9199` vs `0.9069`, +1.30 pp)** than `XLM-R-base` (278M) while using **2.36x fewer parameters** (and **4.72x fewer** than dual-task XLM-R's 556M!).
+   - **Skills**: XData V8.1 (FP32, 118M) achieves **`Term F1 = 0.4844`** (`ASCII R = 0.7242`, `CJK R = 0.2874`), beating **278M XLM-R-base BIO (`0.4064`) by +7.80 pp F1**, **118M E5-small BIO (`0.0727`) by +41.17 pp F1**, and **Baseline A Rules (`0.3243`) by +16.01 pp F1**.
+2. **Float64 Calibration Ablation (`-F64 Calib` vs Full V8.1) Cuts ECE Nearly in Half (-45.9%)**:
+   - Fixing the float32 L-BFGS-B underflow bug allowed calibration to converge cleanly to `t2=1.0058, t1=2.4274, alpha=0.25` (from frozen `1.0 / 1.0 / 0.45`).
+   - On unseen-company test JDs, **Expected Calibration Error drops from `0.0401` → `0.0217` (-45.9%)**, **NLL drops `0.5306` → `0.4938` (-6.94%)**, and `L2 Macro-F1` rises `+0.49 pp` (`0.8826` → `0.8875`), which directly stabilizes production Green/Yellow/Red risk-coverage routing (`Green precision = 98.19%`).
+3. **Quantization Precision Audit (FP32 vs Dynamic INT8 ONNX)**:
+   - Exporting to Dynamic INT8 shrinks model size from `457 MB → 115.2 MB` and delivers **`10.67 ms p50 / 18.91 ms mean` CPU latency** (4 threads) for joint Role + Skill inference (~30x–80x faster than Gemini API).
+   - However, quantizing the narrow `BandedSpanHead` / `CrossChunkFusion` linear layers causes `role_logit_max_abs_delta = 4.005`, costing `-1.22 pp` Role L2 (`0.8904 → 0.8782`) and `-4.33 pp` Skill F1 (`0.4844 → 0.4411`, with CJK R dropping `0.2874 → 0.1872`). **Actionable finding**: switching to **Mixed-Precision ONNX (INT8 Encoder + FP32 Task Heads)** recovers full FP32 accuracy for <3 MB extra footprint.
+4. **Statistical & Naive Neural Baselines Confirm Every Architectural Component**:
+   - **Baseline A (TF-IDF + LogReg / Rules)**: `conf70_cov = 39.65%` (60.4% would fall back to LLM), Skill Rules `F1 = 0.3243`, `healthcare = 4.26%`, `finance_legal = 4.37%`.
+   - **Baseline B (`E5-small` + Flat Linear)**: `L2 = 0.8417`, `Macro-F1 = 0.7019`, `conf70_cov = 0.0000` (proving cosine scaling + logit-adjusted loss are mandatory for E5-small).
+   - **Baseline C (`E5-small` + 35-Tag BIO)**: `Term F1 = 0.0727`, `CJK R = 0.0005` (proving Banded PU GlobalPointer + Latent Zone are mandatory for imbalanced verbatim skill spans).
+5. **LLM Cost Economics (Baseline E)**:
+   - Running Gemini on all 820k jobs costs **\$428** (compact JSON) to **\$960** (standard JSON) per full pass. XData V8.1 INT8 ONNX cuts marginal serving cost by **>98%** at `10.67 ms p50` CPU.
 
 ---
 
@@ -188,7 +198,7 @@ Implemented and smoke-tested in [`raw_chunker_v9.py`](../raw_chunker_v9.py) and 
 | :--- | :--- | :---: |
 | **Offline Baselines A & E** | `benchmark_study/run_baseline_a_e.py` | Complete ([`baseline_a_and_e.json`](../benchmark_study/results/baseline_a_and_e.json)) |
 | **Neural Baselines B / C / D** | `kaggle_ablation_baselines/run_baselines_kaggle.py` (`sunlitung/xdata-ablation-baselines-b-c-d`) | Complete ([`baseline_b_e5_linear.json`](../benchmark_study/results/baseline_b_e5_linear.json), [`baseline_c_e5_bio.json`](../benchmark_study/results/baseline_c_e5_bio.json), [`baseline_d_xlmr.json`](../benchmark_study/results/baseline_d_xlmr.json)) |
-| **XData V8.1 Full Train + INT8 ONNX + F64 Calib** | `kaggle_v81/run_v81_kaggle.py` (`sunlitung/xdata-v8-1-train-and-export` v6) | Running on Kaggle T4 |
+| **XData V8.1 Full Train + INT8 ONNX + F64 Calib** | `kaggle_v81/run_v81_kaggle.py` (`sunlitung/xdata-v8-1-train-and-export` v6) | Complete ([`v81_onnx_metrics.json`](../benchmark_study/results/v81_onnx_metrics.json), [`v81_calibration.json`](../benchmark_study/results/v81_calibration.json), [`v81_fp32_and_calib_ablation.json`](../benchmark_study/results/v81_fp32_and_calib_ablation.json)) |
 | **Data Ablation (V8 pre-exp), `-PCGrad`, `K=1`, & XData V9 (`SP-DyChunk`)** | `kaggle_ablation_v8_v9/run_v8_v9_ablations_kaggle.py` (`sunlitung/xdata-ablation-v8-v9`) | Running on Kaggle T4 |
 
 > Once all Kaggle T4 runs complete, all JSON outputs will be committed under `benchmark_study/results/` and the `*Running T4*` / `*Queued T4*` cells above will be populated with exact empirical metrics.
