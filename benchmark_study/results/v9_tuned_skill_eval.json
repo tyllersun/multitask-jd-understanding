@@ -1,0 +1,28 @@
+{
+  "thr_-0.45": {
+    "term_p": 0.5169,
+    "term_r": 0.4449,
+    "term_f1": 0.4782,
+    "cjk_r": 0.2756,
+    "ascii_r": 0.7441,
+    "matched_assert_acc": 0.6567,
+    "zone_macro_f1": 0.3691,
+    "negated_leak_rate": 0.00475,
+    "ultra_long_term_f1": 0.5471,
+    "ultra_long_term_r": 0.6195,
+    "ultra_long_n": 220
+  },
+  "thr_-0.35": {
+    "term_p": 0.5299,
+    "term_r": 0.4311,
+    "term_f1": 0.4754,
+    "cjk_r": 0.2589,
+    "ascii_r": 0.7356,
+    "matched_assert_acc": 0.6546,
+    "zone_macro_f1": 0.3691,
+    "negated_leak_rate": 0.00494,
+    "ultra_long_term_f1": 0.5524,
+    "ultra_long_term_r": 0.6091,
+    "ultra_long_n": 220
+  }
+}

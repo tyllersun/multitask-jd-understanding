@@ -70,7 +70,7 @@ This study systematically evaluates **XData V8 / V8.1 / V9** against classical s
 | **Abl: `K=1`** | V8.1 Single-Window (384 tok, 3k steps) | 119.7M | 0.5490 | 0.2506 | 0.3442 | 0.3853 | 0.1744 | 0.6963 | — | — | — | — | 0.1822 (`R=0.1109`) | 5.36 ms T4 / \$0 |
 | **XData V8.1 (FP32)** | Full Unified Banded PU-GP (`thr=-0.45`, Pure Neural) | **119.7M (1 model)** | 0.5320 | **0.4447** | **0.4844** | **0.7242** | **0.2874** | 0.6585 | — | — | — | — | 0.5535 (`R=0.5888`) | 13.9 ms T4 / \$0 |
 | **XData V8.1 (INT8)** | Exported Dynamic INT8 ONNX (Pure Neural) | **119.7M (1 model)** | 0.5876 | 0.3532 | 0.4411 | 0.6466 | 0.1872 | 0.6248 | 0.1652 | 0.0783 | **0.1715** | **0.2207** | — | **10.67 ms p50 CPU** / \$0 |
-| **XData V9 (`SP-DyChunk`)** | **Dynamic-K<=8 + ChunkRoPE** (`thr=-0.10`, 4.2k scratch) | **121.4M (1 model)** | 0.5680 | 0.3996 | 0.4691 | 0.7106 | 0.2237 | 0.6495 | — | — | — | — | **0.5630** (`R=0.5753`) | **9.16 ms T4 (-34.1% vs V8!)** / \$0 |
+| **XData V9 (`SP-DyChunk`)** | **Dynamic-K<=8 + ChunkRoPE** (`thr=-0.10 / -0.45`, 4.2k scratch) | **121.4M (1 model)** | 0.5680 / 0.5169 | 0.3996 / **0.4449** | 0.4691 / 0.4782 | 0.7106 / **0.7441** | 0.2237 / 0.2756 | 0.6495 / 0.6567 | — | — | — | — | **0.5630** (`R=0.5753` / **`0.6195`**) | **9.16 ms T4 (-34.1% vs V8!)** / \$0 |
 | **Baseline E** | Gemini Teacher (`flash-lite` standard / compact) | Frontier LLM | Teacher Ref | Teacher Ref | Teacher Ref | Teacher Ref | Teacher Ref | Teacher Ref | — | — | — | — | — | 350–900 ms / **\$370–\$902 per 820k** |
 
 > **Zero-Hallucination & Zero-Negation-Leak Audit (V8.1 INT8 ONNX, `test = 1,997` docs)**:
