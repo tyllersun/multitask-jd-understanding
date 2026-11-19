@@ -1,0 +1,13 @@
+{
+  "backbone": "intfloat/multilingual-e5-small",
+  "max_windows": 4,
+  "max_window_tokens": 384,
+  "t2": 1.0,
+  "t1": 1.0,
+  "alpha": 0.45,
+  "default_abstain_l2": 0.36,
+  "default_abstain_l1": 0.7,
+  "hard_floor_l2": 0.16,
+  "span_threshold": -0.45,
+  "max_invalid_zone_prob": 0.45
+}

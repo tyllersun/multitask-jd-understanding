@@ -177,36 +177,40 @@ print(cascade.predict_role_cascade('資深後端工程師', '負責設計 Go 與
 
 ---
 
-## 8. v6 完整驗證結果與 v7 端到端長文本架構（已實作待 Colab 冷卻後執行）
+## 8. v6 / v7 完整實測成果與 v8 全面升級（已於 Apple Silicon M2 Pro MPS 完成訓練與匯出）
 
-### A. v6 在 Colab T4 上的實測成績（[metrics_report_v6_onnx.json](file:///Users/tyllersun/Desktop/xhange/xdata-local-distill/checkpoints/metrics_report_v6_onnx.json)）
-- 已完成 1,400 步 Colab T4 GPU 訓練與 INT8 ONNX 量化打包（輸出位於 `onnx_bundle_v6/`，模型本體 `114.51 MB`）：
-  - **困難邊界測試集（`n = 1,668`）**：
-    - `gold90` Top-1 職種準確率：**`59.23%`（v5）→ `87.12%`（v6）**
-    - `silver85` Top-1 職種準確率：**`49.16%`（v5）→ `73.99%`（v6）**
-    - `gold90` 綠燈放行率：`12.88% → 40.37%`，綠燈精準度：`81.44% → 95.07%`
-    - `gold90` 範圍外紅燈攔截率（`24` 個 `e-means` OOT 原型）：**`3.10% → 45.86%`**；困難題本地自主解決率提升至 **`42.81%`**
-  - **Step-1 回補測試集（`n = 260`）**：體系內 L2 準確率 `94.12% → 95.48%`（L1 `98.64%`）、OOT 召回率 `76.92% → 79.49%`
-  - **Lockbox 標準測試集**：角色 L2 `98.34%`、OOT 拒識 `91.11%`；純神經網路技能抽取 `Precision = 83.18%`、`Recall = 55.78%`、`F1 = 66.78%`、`assertion = 88.50%`
+### A. v6 → v7 實測演進（[metrics_report_v6_onnx.json](file:///Users/tyllersun/Desktop/xhange/xdata-local-distill/checkpoints/metrics_report_v6_onnx.json)、[metrics_report_v7_onnx.json](file:///Users/tyllersun/Desktop/xhange/xdata-local-distill/checkpoints/metrics_report_v7_onnx.json)）
+- **`v7` 解決的三大瓶頸**：以零 Regex 原文多視窗（`4 × 384 = 1,536` tokens）＋ `CrossChunkContextFusion` ＋ `LatentZoneSalienceHead` ＋ `BandedSpanHeadV7` 取代手寫濃縮規則，並加入 Apple Silicon MPS 原生 FP32 長度分桶與微批次梯度累積（單步 `~2.3s/it`、記憶體 `< 4.5 GB`）。
+- **關鍵躍升（`115.26 MB` INT8 ONNX）**：
+  - 黃區長文本（`>256 tokens`）Top-1 準確率：**`79.14%`（v6）→ `84.11%`（v7，+4.97 pp）**，幾乎抹平與短文本（`84.83%`）的落差。
+  - 黃區 `gold90` Top-1 **`89.38%`**、綠區精準率 **`97.92%`**；全黃區本地自主解決率從 **`42.81%` → `62.17%`**，誤拒識（`pos_false_red`）從 `38` 筆腰斬至 **`18` 筆**。
+  - 零幻覺與否定句稽核（`2,484` 篇、`9,992` 筆技能）：**`0` 筆幻覺（`0.0%`）**、**`0` 筆否定句洩漏（`0.0%`）**。
 
-### B. v6 體檢發現的三大瓶頸（與 v7 對應解法）
-1. **長文本截斷導致準確率落差**：
-   - 在 `roles_stratified_v6.jsonl` 中有 `47.7%` 職缺（`bodies_stratified.jsonl` 更有 `82.0%`）超過 `256 tokens`；黃區測試集中，短文本（`<=256`）準確率 `84.60%`，長文本（`>256`）掉到 **`79.14%`**。
-2. **手寫濃縮規則（`condenser.py`）先砍掉 9.2% 真實技能**：
-   - 規則刪段落加上單段截斷，使 `2,484` 筆技能測試集 `11,548` 個標準技能中有 `1,068` 個在進模型前即遺失（`reachable_after_tok256 = 90.8%`）。
-3. **純神經網路技能召回率偏低（`55.78%`）**：
-   - 詞典未標註的真實技能在傳統損失中被當負樣本懲罰，且巢狀技能或非標準標題句型容易漏抓。
+---
 
-### C. v7 全新架構（[raw_chunker.py](file:///Users/tyllersun/Desktop/xhange/xdata-local-distill/raw_chunker.py)、[model_v7.py](file:///Users/tyllersun/Desktop/xhange/xdata-local-distill/model_v7.py)、[train_v7.py](file:///Users/tyllersun/Desktop/xhange/xdata-local-distill/train_v7.py)、[export_onnx_v7.py](file:///Users/tyllersun/Desktop/xhange/xdata-local-distill/export_onnx_v7.py)）
-- **零規則原文多視窗（`4 × 384 = 1,536` tokens）**：推論時直接吃完整原文（涵蓋 P99 長度），保留精準 `raw_body[start:end]` 字元偏移，**確保 0% 文字幻覺**。
-- **`CrossChunkContextFusion`**：4 個視窗先透過多頭自注意力交換全文上下文。
-- **`LatentZoneSalienceHead` ＋ 50% 標題遮罩訓練**：讓模型自己學會辨識 `0=廢話福利 / 1=否定句免經驗 / 2=工作內容 / 3=必備條件 / 4=加分條件`，自動降噪並懲罰否定句，推論時不依賴 `condenser.py`。
-- **帶狀指針 `BandedSpanHeadV7` ＋ PU 非對稱圓環損失**：將抽取矩陣從 `O(L²)` 降為 `O(K × L × 14)`，有效段落內的詞典技能不當負樣本懲罰（拉高召回），但對廢話／否定句區域施加額外懲罰；同時支援 Colab GPU（CUDA FP16）與 Cloud TPU `v5e-1`（XLA 靜態分桶）。
-- **已驗證成果**：本機動態 ONNX 匯出誤差 `<= 2.4e-5`，且 Colab Step 0（尚未微調權重前）純神經網路技能抽取即從 `v6` 的 `F1 = 66.78% / Recall = 55.78%` 躍升至 **`F1 = 73.69% / Recall = 64.79%（Precision = 85.44%）`**。
+## 9. v8 最終版架構、資料治理、偏誤修正與 Risk-Coverage 最佳化
 
-### D. 之後一鍵執行 v7（與後續最多至 v8）指令
-待 Google Colab 免費方案每日 GPU/TPU 冷卻恢復後（或切換至 Colab Pro／其他有額度帳戶），執行以下單行指令即可在雲端完成 `v7` 訓練、INT8 ONNX 匯出與五大基準測試（不會佔用本機 Mac 訓練資源）：
+詳見完整報告：[metrics_report_v8_onnx.json](file:///Users/tyllersun/Desktop/xhange/xdata-local-distill/checkpoints/metrics_report_v8_onnx.json)（模型大小 `115.27 MB` INT8 ONNX，已上傳至 `gs://xdata-pipeline-control-x-data-510511/cleaning/models/xdata-unified-v8/`）。
 
+### A. 四大結構性問題全面處理
+1. **職類體系升級 `job-role-v4`（`12 L1 / 63 L2 → 16 L1 / 81 L2`）**：
+   - 針對過去超過 `95%` 的 `full_description unknown` 實為「類別缺口」而非「資訊不足」，補齊 18 個高頻職類（營造土木／室內設計／水電空調／工安環安衛／汽修、保全／清潔房務／司機／物業管理、攝影剪輯／文字編輯翻譯／直播創作者、美容美髮／健身救生／獸醫寵物、金融房仲／專利智財／社工教保），並於 BigQuery `job_role_classifications.sql` 區分 **`資訊不足`**（非完整內文）與 **`其他非目標職類`**（完整內文但屬體系外）。
+2. **技能 Schema 升級為 `17` 類並清洗偏誤**：
+   - 拆開混裝的 `language` → **`programming_language`** ＋ **`natural_language`**，新增 **`construction_mep`**、**`finance_legal`**、**`healthcare_clinical`**。
+   - 用 Gemini（僅花費 `\$0.0655` USD）清洗 `4,748` 個標準詞與 `207` 個多類漂移詞，將字典 `other` 黑洞從 **`28.1%` 壓縮至 `1.4%`**；並補標 `1,906` 篇全新台灣 104 中文職缺（`19,807` 筆逐字技能，花費 `\$2.22` USD），將中文／混合技能佔比從 `21.2%` 拉升至 **`34.5%`**。
+3. **防 Data Leakage（零跨公司外洩）＋ PCGrad 多任務梯度衝突修正**：
+   - 以 SimHash 近重複去重搭配**嚴格公司名稱分群切分**（`train ∩ test = 0`），並於 `train_v8.py` 實測約 `48%` 訓練步存在 Role vs Skill 梯度衝突，透過 PCGrad 動態投影化解。
+4. **Risk-Coverage 最佳化與全維度偏誤稽核**：
+   - 在 Unseen-Company 驗證集上以有界錯誤風險最大化覆蓋率，於完全未見過公司的測試集（`n = 1,773`）達成：
+     - **整體 L1 / L2**：**`95.09%`** / **`92.29%`**（Macro F1 **`91.66%`**）
+     - **18 個全新職類 L2**：**`92.27%`**（與舊 63 類 `92.29%` 持平）
+     - **長文本多視窗 L2**：**`93.46%`**（高於短文本 `91.71%`）
+     - **Risk-Coverage 操作點**：自主覆蓋率 **`62.89%`**、錯誤風險 **`2.42%`**、**綠區精準率 `98.01%`**、誤拒識僅 **`1 / 1,712`（`0.06%`）**
+     - **零幻覺 & 否定句洩漏**：`1,530` 篇未見公司測試集、`6,279` 筆技能中均為 **`0` 筆（`0.0%`）**
+
+### B. 本機一鍵執行 V8 訓練、匯出與 GCS 回補指令
 ```bash
-/opt/anaconda3/envs/xchange/bin/python3 -u /Users/tyllersun/Desktop/xhange/xdata-local-distill/submit_colab_train.py --gpu T4 --session xdata-v7-accel --script train_v7.py --export-script export_onnx_v7.py --version v7
+export PYTHONPATH=/Users/tyllersun/Desktop/xhange/xdata-pipelines:/Users/tyllersun/Desktop/xhange/xdata-local-distill
+python3 -u train_v8.py && python3 -u export_onnx_v8.py
+python3 -u backfill_v8_roles_to_gcs.py --max-total-usd 9.50 --max-yellow-usd 3.50 --max-yellow-scopes 40000
 ```

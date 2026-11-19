@@ -565,7 +565,7 @@ def _decode_cached_bodies(
                 for m in spec['surface_re'].finditer(raw_body):
                     if not body_rules._local_skill_context(spec['alias'], raw_body, m.start(), m.end()):
                         continue
-                    if spec.get('require_aws_cloud') and not _has_amazon_aws_evidence(raw_body, row.get('company_name')):
+                    if spec.get('require_aws_cloud') and not _has_amazon_aws_evidence(raw_body, {'company_name': row.get('company_name')}):
                         continue
                     cand_lex.append((m.start(), m.end(), spec['category'], raw_body[m.start():m.end()]))
 

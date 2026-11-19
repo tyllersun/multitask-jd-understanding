@@ -1,0 +1,166 @@
+{
+  "model": "xdata-unified-onnx-v7",
+  "onnx_int8_mb": 115.26,
+  "calibration": {
+    "backbone": "intfloat/multilingual-e5-small",
+    "max_windows": 4,
+    "max_window_tokens": 384,
+    "t2": 1.0,
+    "t1": 1.0,
+    "alpha": 0.45,
+    "default_abstain_l2": 0.36,
+    "default_abstain_l1": 0.7,
+    "hard_floor_l2": 0.16,
+    "span_threshold": -0.45,
+    "max_invalid_zone_prob": 0.45
+  },
+  "lockbox_role_int8_onnx": {
+    "l1_acc": 0.9876,
+    "l2_acc": 0.9813,
+    "l2_macro_f1": 0.9718,
+    "tree_consistency": 1.0,
+    "conf70_cov": 0.9678,
+    "conf70_acc": 0.9893
+  },
+  "lockbox_oot_int8_onnx": {
+    "oot_n": 90,
+    "oot_rejection_recall": 0.9222,
+    "in_taxonomy_n": 964,
+    "in_taxonomy_retention": 0.9959,
+    "accepted_l2_acc": 0.9812
+  },
+  "step1_decisions_backfill_holdout_v7": {
+    "v7_onnx_in_tax": {
+      "l1_acc": 0.9819,
+      "l2_acc": 0.9593,
+      "l2_macro_f1": 0.9034,
+      "tree_consistency": 1.0,
+      "conf70_cov": 0.9321,
+      "conf70_acc": 0.9854
+    },
+    "v7_onnx_oot": {
+      "oot_n": 39,
+      "oot_rejection_recall": 0.7692,
+      "in_taxonomy_n": 221,
+      "in_taxonomy_retention": 0.9955,
+      "accepted_l2_acc": 0.9636
+    }
+  },
+  "step3_yellow_hard_holdout_v7": {
+    "total_n": 1668,
+    "autonomous_resolved_rate": 0.6217,
+    "yellow_fallback_rate": 0.3783,
+    "short_le256_n": 870,
+    "short_le256_top1_acc": 0.8483,
+    "long_gt256_n": 302,
+    "long_gt256_top1_acc": 0.8411,
+    "top10_confusions": [
+      [
+        "cook->food_service_worker",
+        6
+      ],
+      [
+        "retail_associate->store_manager",
+        6
+      ],
+      [
+        "retail_associate->food_service_worker",
+        6
+      ],
+      [
+        "facilities_engineer->equipment_engineer",
+        5
+      ],
+      [
+        "sales->retail_associate",
+        4
+      ],
+      [
+        "backend_engineer->software_engineer",
+        4
+      ],
+      [
+        "operations->store_manager",
+        4
+      ],
+      [
+        "food_service_worker->store_manager",
+        4
+      ],
+      [
+        "administrative_assistant->finance_accounting",
+        3
+      ],
+      [
+        "production_operator->warehouse_operator",
+        3
+      ]
+    ],
+    "all": {
+      "pos_n": 1172,
+      "pos_top1_acc": 0.8464,
+      "pos_green_cov": 0.6374,
+      "pos_green_prec": 0.9692,
+      "pos_false_red": 18,
+      "oot_n": 496,
+      "oot_red_catch_rate": 0.4718,
+      "oot_false_green": 38
+    },
+    "gold90": {
+      "pos_n": 753,
+      "pos_top1_acc": 0.8938,
+      "pos_green_cov": 0.7039,
+      "pos_green_prec": 0.9792,
+      "pos_false_red": 6,
+      "oot_n": 290,
+      "oot_red_catch_rate": 0.5034,
+      "oot_false_green": 23
+    },
+    "silver85": {
+      "pos_n": 419,
+      "pos_top1_acc": 0.7613,
+      "pos_green_cov": 0.5179,
+      "pos_green_prec": 0.9447,
+      "pos_false_red": 12,
+      "oot_n": 206,
+      "oot_red_catch_rate": 0.4272,
+      "oot_false_green": 15
+    }
+  },
+  "lockbox_body_skills_v7": {
+    "pure_neural": {
+      "term_p": 0.8103,
+      "term_r": 0.6064,
+      "term_f1": 0.6937,
+      "exact_term_cat_f1": 0.6098,
+      "matched_assert_acc": 0.7027
+    },
+    "hybrid_neural_lexicon": {
+      "term_p": 0.8152,
+      "term_r": 0.6379,
+      "term_f1": 0.7157,
+      "exact_term_cat_f1": 0.6303,
+      "matched_assert_acc": 0.6305
+    }
+  },
+  "zero_hallucination_audit_v7": {
+    "test_docs": 2484,
+    "pure_neural": {
+      "total_extracted": 8803,
+      "verbatim_hallucination_count": 0,
+      "verbatim_hallucination_rate": 0.0,
+      "negated_clause_total": 728,
+      "negated_clause_leak_count": 0,
+      "negated_clause_leak_rate": 0.0
+    },
+    "hybrid_neural_lexicon": {
+      "total_extracted": 9992,
+      "verbatim_hallucination_count": 0,
+      "verbatim_hallucination_rate": 0.0,
+      "negated_clause_total": 728,
+      "negated_clause_leak_count": 0,
+      "negated_clause_leak_rate": 0.0
+    }
+  },
+  "elapsed_sec": 746.0
+}
