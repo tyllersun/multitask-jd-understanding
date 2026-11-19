@@ -12,7 +12,6 @@ import shutil
 import numpy as np
 from onnxruntime.quantization import QuantType, quantize_dynamic
 import onnxruntime as ort
-from scipy.optimize import minimize
 from scipy.special import erf
 import torch
 import torch.nn as nn
@@ -23,6 +22,7 @@ from export_onnx import HOLDOUT_PATH, QuantizedWordEmbedding
 from infer import DEFAULT_LEXICON_JSON, DEFAULT_TAXONOMY_CSV, _trim_raw_span
 from model import SKILL_ASSERTIONS, SKILL_ASSERT_TO_IDX, SKILL_CATEGORIES, load_taxonomy_vocab
 from model_v7 import XDataUnifiedModelV7
+from role_calibration import fit_role_temperatures
 from raw_chunker import (
     LZONE_DUTY,
     LZONE_REQ_PREFERRED,
@@ -326,23 +326,9 @@ def _ort_predict_role_v7_logits(evaluator: OnnxBundleEvaluatorV7, items: list[di
 
 def calibrate_role_params_v7(l2_val, l1_val, y2_val, vocab) -> tuple[float, float, float, float, float, float]:
     """Calibrate (t2, t1, alpha) on role_va with alpha bounded in [0.25, 0.85] + OOT threshold sweep."""
-    num_l2 = len(vocab['l2_labels'])
-    in_tax = np.asarray(y2_val) < num_l2
-    l2_in, l1_in, y2_in = l2_val[in_tax, :num_l2], l1_val[in_tax, :len(vocab['l1_labels'])], y2_val[in_tax]
-    parent_idx = np.asarray(vocab['parent_l1_idx'], dtype=np.int64)
-
-    def nll(params):
-        t2, t1, alpha = params
-        s2 = l2_in / t2
-        s1 = l1_in / t1
-        lp2 = s2 - np.log(np.exp(s2 - s2.max(axis=1, keepdims=True)).sum(axis=1, keepdims=True)) - s2.max(axis=1, keepdims=True)
-        lp1 = s1 - np.log(np.exp(s1 - s1.max(axis=1, keepdims=True)).sum(axis=1, keepdims=True)) - s1.max(axis=1, keepdims=True)
-        joint = lp2 + alpha * lp1[:, parent_idx]
-        joint = joint - np.log(np.exp(joint - joint.max(axis=1, keepdims=True)).sum(axis=1, keepdims=True)) - joint.max(axis=1, keepdims=True)
-        return float(-joint[np.arange(len(y2_in)), y2_in].mean())
-
-    res = minimize(nll, x0=[1.0, 1.0, 0.45], bounds=[(0.35, 3.0), (0.35, 3.0), (0.25, 0.85)], method='L-BFGS-B')
-    t2, t1, alpha = float(res.x[0]), float(res.x[1]), float(res.x[2])
+    t2, t1, alpha = fit_role_temperatures(
+        l2_val, l1_val, y2_val, vocab, bounds=[(0.35, 3.0), (0.35, 3.0), (0.25, 0.85)],
+    )
 
     best_cfg = (0.28, 0.55, 0.18)
     best_obj = -1.0
@@ -745,9 +731,14 @@ def evaluate_yellow_hard_test_v7(
             best_l2 = int(joint[:num_l2].argmax())
             best_l1 = int(parent_l1_idx[best_l2])
 
-            sorted_probs = np.sort(p2[:num_l2])[::-1]
-            l2_conf = float(p2[best_l2])
-            margin = l2_conf - (float(sorted_probs[1]) if len(sorted_probs) > 1 else 0.0)
+            p2_in = p2[:num_l2]
+            l2_conf = float(p2_in[best_l2])
+            if len(p2_in) > 1:
+                top2 = np.argpartition(p2_in, -2)[-2:]
+                runner_up = float(p2_in[top2[0]] if top2[1] == best_l2 else p2_in[top2[1]] if top2[0] == best_l2 else max(p2_in[top2[0]], p2_in[top2[1]]))
+            else:
+                runner_up = 0.0
+            margin = l2_conf - runner_up
             l1_conf = float(p1[best_l1])
             oot_prob = float(p2[num_l2]) if len(p2) > num_l2 else 0.0
             pred_role = l2_labels[best_l2]
@@ -975,6 +966,7 @@ def main():
     }
 
     manifest = {
+        'skill_categories': list(SKILL_CATEGORIES),
         'model_name': 'xdata-unified-onnx-v7',
         'version': 'v7',
         'num_oot_protos': NUM_OOT_PROTOS_V6,

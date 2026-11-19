@@ -12,7 +12,7 @@ import sys
 import threading
 import time
 
-sys.path.insert(0, '/Users/tyllersun/Desktop/xhange/xdata-pipelines')
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'xdata-pipelines'))
 
 from google.cloud import bigquery, storage
 import requests
@@ -22,7 +22,7 @@ from xdata_pipeline.cleaning.contracts import digest, input_key, normalize
 from xdata_pipeline.cleaning.store import Cloud
 
 PROJECT = 'x-data-510511'
-OUT_JSONL = Path('/Users/tyllersun/Desktop/xhange/xdata-local-distill/data/decisions_backfill_v5.jsonl')
+OUT_JSONL = (Path(__file__).resolve().parent / 'data/decisions_backfill_v5.jsonl')
 TARGET_CALLS = int(os.environ.get('BACKFILL_TARGET_CALLS', '3500'))
 MAX_WORKERS = int(os.environ.get('BACKFILL_WORKERS', '8'))
 

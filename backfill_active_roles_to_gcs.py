@@ -16,7 +16,7 @@ import sys
 import threading
 import time
 
-sys.path.insert(0, '/Users/tyllersun/Desktop/xhange/xdata-pipelines')
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'xdata-pipelines'))
 
 from google.api_core.exceptions import PreconditionFailed
 from google.cloud import bigquery, storage
@@ -29,8 +29,8 @@ from xdata_pipeline.cleaning.contracts import digest, input_key, normalize
 from xdata_pipeline.cleaning.store import Cloud
 
 PROJECT = 'x-data-510511'
-BUNDLE_DIR = Path('/Users/tyllersun/Desktop/xhange/xdata-local-distill/onnx_bundle_v5')
-CACHE_PATH = Path('/Users/tyllersun/Desktop/xhange/xdata-local-distill/data/backfill_eligible_cache.jsonl')
+BUNDLE_DIR = (Path(__file__).resolve().parent / 'onnx_bundle_v5')
+CACHE_PATH = (Path(__file__).resolve().parent / 'data/backfill_eligible_cache.jsonl')
 PLAN_WORKERS = int(os.environ.get('BACKFILL_PLAN_WORKERS', '6'))
 ONNX_THREADS = int(os.environ.get('BACKFILL_ONNX_THREADS', '8'))
 BATCH_SIZE = int(os.environ.get('BACKFILL_BATCH_SIZE', '64'))
@@ -219,9 +219,8 @@ def _score_condensed_batch(model: local_unified_onnx.UnifiedOnnxCascade, batch: 
         best_l2 = int(joint[:num_l2].argmax())
         best_l1 = int(parent_l1_idx[best_l2])
 
-        sorted_probs = np.sort(p2[:num_l2])[::-1]
         l2_conf = float(p2[best_l2])
-        margin = l2_conf - (float(sorted_probs[1]) if len(sorted_probs) > 1 else 0.0)
+        margin = l2_conf - float(np.delete(p2[:num_l2], best_l2).max(initial=0.0))
         l1_conf = float(p1[best_l1])
         oot_prob = float(p2[num_l2]) if len(p2) > num_l2 else 0.0
         pred_role = l2_labels[best_l2]
@@ -381,6 +380,8 @@ def main():
     model = local_unified_onnx.UnifiedOnnxCascade(BUNDLE_DIR)
     index = role_classification.taxonomy()
     valid_tax = index.families
+    if set(model.vocab['l2_labels']) != set(valid_tax):
+        raise ValueError('V5 bundle requires its matching taxonomy checkout')
     revision = role_classification.planning_revision()
     now_iso = datetime.now(timezone.utc).isoformat()
 
@@ -415,7 +416,10 @@ def main():
 
                 if route == 'local_accept':
                     job_id_low = item['job_id'].lower()
-                    record_id = digest([role_publication.LOCAL_MODEL, job_id_low, scope, item['fp']])
+                    record_id = role_publication.lookup_record_id(
+                        model.model_name, job_id_low, scope, item['fp'], taxonomy_fingerprint=index.fingerprint,
+                        inference_revision=role_publication.ROLE_INFERENCE_REVISION,
+                    )
                     lookup_path = role_publication.PREFIX + record_id + '.json'
                     if lookup_path not in existing_lookup_paths:
                         row_obj = {
@@ -428,6 +432,8 @@ def main():
                                     'role_id': pred['role_id'],
                                     'confidence': float(pred['confidence']),
                                     'taxonomy_fingerprint': index.fingerprint,
+                                    'lookup_revision': 2,
+                                    'inference_revision': role_publication.ROLE_INFERENCE_REVISION,
                                     'request_fingerprint': item['fp'],
                                     'planning_revision': revision,
                                 },
@@ -436,7 +442,7 @@ def main():
                             'review_status': 'machine_validated',
                             'reviewed_by': '',
                             'reviewed_at': '',
-                            'model': role_publication.LOCAL_MODEL,
+                            'model': model.model_name,
                             'prompt_version': index.version,
                         }
                         role_publication.validate_lookup(row_obj)

@@ -37,13 +37,12 @@ from infer import DEFAULT_TAXONOMY_CSV, _trim_raw_span
 from model import SKILL_ASSERTIONS, load_taxonomy_vocab
 from model_v8 import XDataUnifiedModelV8
 from raw_chunker import (
-    LZONE_DUTY,
-    LZONE_REQ_PREFERRED,
-    LZONE_REQ_REQUIRED,
+    MAX_SPAN_WIDTH_V7,
     MAX_WINDOW_TOKENS_V7,
     MAX_WINDOWS_V7,
     NUM_LATENT_ZONES,
     pack_raw_jobs_batch,
+    _char_to_token_span,
 )
 from train_mac import BACKBONE, CKPT_DIR, DATA_DIR, eval_oot_rejection, eval_roles_metrics, load_jsonl
 from train_v6 import NUM_OOT_PROTOS_V6
@@ -65,10 +64,10 @@ BUNDLE_V8_DIR = ROOT / 'onnx_bundle_v8'
 
 
 class OnnxBundleEvaluatorV8(OnnxBundleEvaluatorV7):
-    def __init__(self, bundle_dir: Path, *, num_threads: int = 4):
+    def __init__(self, bundle_dir: Path, *, num_threads: int = 4, model_path: Path | None = None):
         opts = ort.SessionOptions()
         opts.intra_op_num_threads = max(1, num_threads)
-        self.sess = ort.InferenceSession(str(bundle_dir / 'xdata_unified_v8_int8.onnx'), sess_options=opts, providers=['CPUExecutionProvider'])
+        self.sess = ort.InferenceSession(str(model_path or bundle_dir / 'xdata_unified_v8_int8.onnx'), sess_options=opts, providers=['CPUExecutionProvider'])
         self.sp_weights = dict(np.load(bundle_dir / 'span_heads.npz'))
         self.manifest = json.loads((bundle_dir / 'model_manifest.json').read_text(encoding='utf-8')) if (bundle_dir / 'model_manifest.json').exists() else {}
 
@@ -108,9 +107,11 @@ def _eval_risk_coverage_thresholds(
     best_l2 = joint[:, :num_l2].argmax(axis=1)
     best_l1 = parent_idx[best_l2]
 
-    part_sorted = np.sort(p2[:, :num_l2], axis=1)
-    l2_conf = p2[np.arange(len(y2)), best_l2]
-    margin = l2_conf - part_sorted[:, -2]
+    row = np.arange(len(y2))
+    l2_conf = p2[row, best_l2]
+    competitors = p2[:, :num_l2].copy()
+    competitors[row, best_l2] = 0.0
+    margin = l2_conf - competitors.max(axis=1)
     l1_conf = p1[np.arange(len(y2)), best_l1]
     oot_prob = p2[:, num_l2]
 
@@ -223,10 +224,13 @@ def _collect_ort_body_cache_v8(
     pad_id: int = 1,
     batch_size: int = 24,
     min_score_cache: float = -0.60,
+    lexicon: dict,
 ):
     packed_all = pack_raw_jobs_batch(raw_rows, tokenizer, max_windows=MAX_WINDOWS_V7, max_window_tokens=MAX_WINDOW_TOKENS_V7)
     sp_weights = evaluator.sp_weights
     cached = []
+    lex_matcher = body_rules._TermMatcher(sorted(lexicon.get('positive_skills') or (), key=lambda term: (-len(term), term)))
+    guarded = body_rules.guarded_dictionary().values()
     for off in range(0, len(raw_rows), batch_size):
         b_rows = raw_rows[off: off + batch_size]
         b_pack = packed_all[off: off + batch_size]
@@ -236,6 +240,14 @@ def _collect_ort_body_cache_v8(
 
         for bi, (row, pk) in enumerate(zip(b_rows, b_pack)):
             raw_body = row.get('body') or ''
+            normalized, norm_offsets = body_rules.normalized_offsets(raw_body)
+            lex_spans = {
+                (norm_offsets[match.start()], norm_offsets[match.end()-1] + 1)
+                for match in lex_matcher.finditer(normalized)
+            }
+            lex_spans.update(
+                (match.start(), match.end()) for spec in guarded for match in spec['surface_re'].finditer(raw_body)
+            )
             win_recs = []
             cands_per_win = []
             for ki, win in enumerate(pk['windows']):
@@ -275,7 +287,22 @@ def _collect_ort_body_cache_v8(
                     asrt_idx = np.zeros((0,), dtype=np.int64)
 
                 cands_per_win.append([(*rc, int(cat_idx[ci]), int(asrt_idx[ci])) for ci, rc in enumerate(raw_cands)])
-                win_recs.append({'length': wl, 'is_body': win['is_body'], 'raw_offsets': offs, 'zp': zp_w})
+                covered = []
+                for left, right in sorted(lex_spans):
+                    if left < win['win_s'] or right > win['covered_end']:
+                        continue
+                    span_tokens = _char_to_token_span(win, left, right, MAX_SPAN_WIDTH_V7)
+                    if span_tokens:
+                        covered.append(((left, right), span_tokens))
+                assertions = {}
+                if covered:
+                    starts, ends = map(np.asarray, zip(*(tokens for _, tokens in covered)))
+                    _, logits = _numpy_span_details_v7(h_w, zl_w, starts, ends, sp_weights)
+                    assertions = {span: SKILL_ASSERTIONS[i] for (span, _), i in zip(covered, logits.argmax(axis=-1))}
+                win_recs.append({
+                    'length': wl, 'is_body': win['is_body'], 'raw_offsets': offs,
+                    'zp': zp_w, 'assertions': assertions,
+                })
 
             cached.append({'row': row, 'windows': win_recs, 'cands_per_win': cands_per_win})
     return cached
@@ -292,7 +319,7 @@ def _decode_and_audit_v8_bodies(
     """Decode V8 17-class skills + compute full Per-Category, Script (CJK vs ASCII), Platform, & Zero-Hallucination Audit."""
     excluded = set(lexicon.get('excluded_non_skills') or ())
     pos_lex = lexicon.get('positive_skills') or {}
-    aliases, lex_matcher = body_rules.dictionary()
+    lex_matcher = body_rules._TermMatcher(sorted(pos_lex, key=lambda term: (-len(term), term)))
     guarded_specs = body_rules.guarded_dictionary()
 
     tp_t = fp_t = fn_t = 0
@@ -384,22 +411,18 @@ def _decode_and_audit_v8_bodies(
                 if any(rs < ne and re_i > ns for ns, ne in neg_ranges):
                     continue
                 covered_zp = None
+                asrt = None
                 for w_rec in item['windows']:
                     toks = [ti for ti, (is_b, (ts, te)) in enumerate(zip(w_rec['is_body'], w_rec['raw_offsets'])) if is_b and te > ts and ts < re_i and te > rs]
                     if toks:
                         covered_zp = w_rec['zp'][toks]
-                        break
+                        asrt = w_rec['assertions'].get((rs, re_i))
+                        if asrt is not None:
+                            break
                 if covered_zp is not None:
                     if float(covered_zp[:, :2].sum(axis=-1).max()) >= max_invalid_zone_prob or float(covered_zp[:, 1].max()) >= 0.30:
                         continue
-                    zp_mean = covered_zp.mean(axis=0)
-                    if float(zp_mean[LZONE_REQ_PREFERRED]) >= max(float(zp_mean[LZONE_REQ_REQUIRED]), float(zp_mean[LZONE_DUTY])):
-                        asrt = 'preferred'
-                    elif float(zp_mean[LZONE_REQ_REQUIRED]) > max(float(zp_mean[LZONE_DUTY]), float(zp_mean[LZONE_REQ_PREFERRED])):
-                        asrt = 'required'
-                    else:
-                        asrt = 'mentioned'
-                else:
+                if asrt is None:
                     c_txt = next((raw_body[cs:ce] for cs, ce in clauses if rs < ce and re_i > cs), term)
                     if NEGATION.search(c_txt) or _EXTRA_NEGATION_RE.search(c_txt) or not positive_clause(raw_body, c_txt):
                         continue
@@ -542,10 +565,43 @@ def main():
         dynamo=False,
     )
 
+    names = ('input_ids', 'attention_mask', 'is_title_mask', 'is_body_mask', 'chunk_mask', 'has_title')
+    rng_p = np.random.default_rng(2028)
+    p_ids = torch.tensor(rng_p.integers(4, 2000, size=(3, 2, 29)), dtype=torch.long)
+    p_attn = torch.ones((3, 2, 29), dtype=torch.long)
+    p_attn[1, 0, 18:] = 0
+    p_attn[2, 1, 12:] = 0
+    p_it = torch.zeros((3, 2, 29), dtype=torch.float32); p_it[:, :, 1:6] = 1.0
+    p_ib = torch.zeros((3, 2, 29), dtype=torch.float32); p_ib[:, :, 6:18] = 1.0
+    p_ib = p_ib * p_attn.float()
+    p_cm = torch.tensor([[1.0, 1.0], [1.0, 0.0], [1.0, 1.0]], dtype=torch.float32)
+    p_ht = torch.tensor([1.0, 1.0, 0.0], dtype=torch.float32)
+    parity_example = (p_ids, p_attn, p_it, p_ib, p_cm, p_ht)
+    inputs = {name: value.numpy() for name, value in zip(names, parity_example)}
+    with torch.no_grad():
+        expected = [value.numpy() for value in wrapper(*parity_example)]
+    fp32_session = ort.InferenceSession(str(fp32_onnx), providers=['CPUExecutionProvider'])
+    outputs = fp32_session.get_outputs()
+    fp32_outputs = fp32_session.run(None, inputs)
+    for output, reference, converted in zip(outputs, expected, fp32_outputs):
+        np.testing.assert_allclose(converted, reference, atol=1e-3, rtol=1e-4, err_msg=output.name)
+    del fp32_session
+
     _export_span_heads_v7_npz(base, BUNDLE_V8_DIR / 'span_heads.npz')
+    sp_weights_parity = dict(np.load(str(BUNDLE_V8_DIR / 'span_heads.npz')))
+    h_p = torch.tensor(expected[5][0, 0], dtype=torch.float32)
+    zl_p = torch.tensor(expected[2][0, 0], dtype=torch.float32)
+    s_idx = torch.tensor([6, 8, 10], dtype=torch.long)
+    e_idx = torch.tensor([7, 10, 11], dtype=torch.long)
+    with torch.no_grad():
+        pt_cat_p, pt_asrt_p = base.forward_span_details(h_p, zl_p, s_idx, e_idx)
+    np_cat_p, np_asrt_p = _numpy_span_details_v7(
+        h_p.numpy(), zl_p.numpy(), s_idx.numpy(), e_idx.numpy(), sp_weights_parity,
+    )
+    np.testing.assert_allclose(np_cat_p, pt_cat_p.numpy(), atol=1e-4, rtol=1e-4, err_msg='stage2_cat_parity')
+    np.testing.assert_allclose(np_asrt_p, pt_asrt_p.numpy(), atol=1e-4, rtol=1e-4, err_msg='stage2_asrt_parity')
     print(f'[ExportONNX-v8] Dynamic INT8 quantizing -> {int8_onnx.name}...', flush=True)
     quantize_dynamic(model_input=str(fp32_onnx), model_output=str(int8_onnx), op_types_to_quantize=['MatMul', 'Gemm'], weight_type=QuantType.QInt8)
-    fp32_onnx.unlink()
     shutil.copy2(tok_dir / 'tokenizer.json', BUNDLE_V8_DIR / 'tokenizer.json')
     print(f'[ExportONNX-v8] INT8 ONNX size = {int8_onnx.stat().st_size / (1024 * 1024):.2f} MB', flush=True)
 
@@ -562,7 +618,7 @@ def main():
     body_rows = load_jsonl(BODIES_V8_PATH)
     body_va_raw = [r for r in body_rows if r['split'] == 'val'][:350]
     body_te_raw = [r for r in body_rows if r['split'] == 'test']
-    va_cache = _collect_ort_body_cache_v8(evaluator, body_va_raw, tokenizer, pad_id=pad_id, min_score_cache=-0.50)
+    va_cache = _collect_ort_body_cache_v8(evaluator, body_va_raw, tokenizer, pad_id=pad_id, lexicon=lexicon, min_score_cache=-0.50)
 
     best_thr, best_inv_cut, best_obj = -0.15, 0.65, -1.0
     for thr in (-0.45, -0.30, -0.15, 0.0, 0.15):
@@ -626,6 +682,14 @@ def main():
         te_l2, te_l1, te_y2, v8_vocab, t2=calib_cfg['t2'], t1=calib_cfg['t1'], alpha=calib_cfg['alpha'],
         default_abstain_l2=dl2, default_abstain_l1=dl1, hard_floor_l2=fl2,
     )
+    reference_eval = OnnxBundleEvaluatorV8(BUNDLE_V8_DIR, model_path=fp32_onnx)
+    ref_l2, ref_l1, _, _ = _ort_predict_role_v7_logits(reference_eval, te_items, pad_id=pad_id)
+    ref_te_cache = _collect_ort_body_cache_v8(reference_eval, body_te_raw, tokenizer, pad_id=pad_id, lexicon=lexicon, min_score_cache=best_thr)
+    ref_pure_m, _, _ = _decode_and_audit_v8_bodies(
+        ref_te_cache, lexicon, span_threshold=best_thr, max_invalid_zone_prob=best_inv_cut, use_lexicon_hybrid=False,
+    )
+    del reference_eval, ref_te_cache
+    fp32_onnx.unlink()
     rc_test_m = _eval_risk_coverage_thresholds(te_l2, te_l1, te_y2, v8_vocab, t2=t2, t1=t1, alpha=alpha, **rc_thresholds)
 
     # Slice breakdowns on Unseen-Company Test
@@ -642,13 +706,23 @@ def main():
 
     # 4. Evaluate Unseen-Company Body Skills + Per-Category / Script / Platform Bias + Zero-Hallucination Audit
     print(f'[ExportONNX-v8] Benchmarking Unseen-Company Body Skills & Bias Audit ({len(body_te_raw)} docs)...', flush=True)
-    te_cache = _collect_ort_body_cache_v8(evaluator, body_te_raw, tokenizer, pad_id=pad_id, min_score_cache=best_thr)
+    te_cache = _collect_ort_body_cache_v8(evaluator, body_te_raw, tokenizer, pad_id=pad_id, lexicon=lexicon, min_score_cache=best_thr)
     pure_m, pure_audit, pure_bias = _decode_and_audit_v8_bodies(
         te_cache, lexicon, span_threshold=best_thr, max_invalid_zone_prob=best_inv_cut, use_lexicon_hybrid=False,
     )
     hybrid_m, hybrid_audit, hybrid_bias = _decode_and_audit_v8_bodies(
         te_cache, lexicon, span_threshold=best_thr, max_invalid_zone_prob=best_inv_cut, use_lexicon_hybrid=True,
     )
+    precision_comparison = {
+        'fp32_role_metrics': eval_roles_metrics(ref_l2, ref_l1, te_y2, te_y1, v8_vocab, t2=t2, t1=t1, alpha=alpha),
+        'int8_role_metrics': role_te_m,
+        'fp32_body_metrics_pure': ref_pure_m,
+        'int8_body_metrics_pure': pure_m,
+        'role_logit_max_abs_delta': {
+            'l2': float(np.max(np.abs(ref_l2 - te_l2))),
+            'l1': float(np.max(np.abs(ref_l1 - te_l1))),
+        },
+    }
 
     # 5. Legacy Step-1 Backfill Holdout continuity check
     holdout_m = {}
@@ -670,6 +744,7 @@ def main():
         'num_l1': len(v8_vocab['l1_labels']),
         'num_l2': len(v8_vocab['l2_labels']),
         'num_skill_categories': len(SKILL_CATEGORIES_V8),
+        'fp32_vs_int8': precision_comparison,
         'onnx_int8_mb': round(int8_onnx.stat().st_size / (1024 * 1024), 2),
         'calibration': calib_cfg,
         'unseen_company_role_holdout_v8': {

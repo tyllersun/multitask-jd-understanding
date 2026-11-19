@@ -500,6 +500,7 @@ def main():
     }
 
     manifest = {
+        'skill_categories': list(SKILL_CATEGORIES),
         'model_name': 'xdata-unified-onnx-v5',
         'version': 'v5',
         'calibration': calib_cfg,
