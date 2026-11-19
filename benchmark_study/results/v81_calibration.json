@@ -1,0 +1,22 @@
+{
+  "backbone": "intfloat/multilingual-e5-small",
+  "max_windows": 4,
+  "max_window_tokens": 384,
+  "t2": 1.0058,
+  "t1": 2.4274,
+  "alpha": 0.25,
+  "default_abstain_l2": 0.28,
+  "default_abstain_l1": 0.55,
+  "hard_floor_l2": 0.18,
+  "span_threshold": -0.45,
+  "max_invalid_zone_prob": 0.45,
+  "risk_coverage_thresholds": {
+    "green_l2_min": 0.92,
+    "green_l1_min": 0.86,
+    "green_l1_paired_l2_min": 0.78,
+    "green_margin_min": 0.15,
+    "green_oot_max": 0.12,
+    "red_oot_min": 0.84,
+    "red_l2_max": 0.18
+  }
+}

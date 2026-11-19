@@ -1,0 +1,50 @@
+{
+  "baseline_a_roles": {
+    "model": "Baseline A: TF-IDF (word+char) + Logistic Regression",
+    "test_in_taxonomy_n": 2053,
+    "test_oot_n": 82,
+    "l1_acc": 0.9099,
+    "l2_acc": 0.8753,
+    "l2_macro_f1": 0.853,
+    "new18_l2_acc": 0.8859,
+    "long_l2_acc": 0.8377,
+    "conf70_cov": 0.3965,
+    "conf70_acc": 0.9902,
+    "oot_threshold_val": 0.25,
+    "oot_rejection_recall": 0.8049,
+    "in_taxonomy_retention": 0.7876,
+    "accepted_l2_acc": 0.9301,
+    "cpu_latency_ms_per_doc": 0.044,
+    "train_elapsed_sec": 269.86
+  },
+  "baseline_a_skills": {
+    "model": "Baseline A: Lexicon + Regex + Heuristic Rules (0 neural params)",
+    "test_docs": 1997,
+    "term_p": 0.2692,
+    "term_r": 0.4076,
+    "term_f1": 0.3243,
+    "exact_term_cat_f1": 0.3243,
+    "ascii_r": 0.6999,
+    "cjk_r": 0.2423,
+    "matched_assert_acc": 0.6136,
+    "weak_domain_recall": {
+      "healthcare_clinical": 0.0426,
+      "finance_legal": 0.0437,
+      "construction_mep": 0.1473,
+      "business": 0.3498
+    },
+    "cpu_latency_ms_per_doc": 10.088,
+    "elapsed_sec": 20.31
+  },
+  "baseline_e_gemini_ref": {
+    "model": "Baseline E: Gemini Teacher Reference (gemini-decision-1 + gemini-3.5-flash-lite)",
+    "role_note": "Teacher upper-bound reference (used to distill hard/yellow role labels & verbatim skill spans; zero extra API calls run).",
+    "empirical_decisions_usd_per_1k": 0.0701,
+    "empirical_flash_lite_skills_usd_per_1k_standard": 1.0998,
+    "empirical_flash_lite_skills_usd_per_1k_compact_json": 0.4512,
+    "projected_full_corpus_820k_role_usd": 57.52,
+    "projected_full_corpus_820k_skill_usd_standard": 902.43,
+    "projected_full_corpus_820k_skill_usd_compact": 370.23,
+    "typical_api_latency_ms_per_doc": "350-900 ms (network + LLM)"
+  }
+}

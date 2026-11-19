@@ -476,6 +476,9 @@ def run_v8_training(
     role_va_new = [x for x in role_va if x['is_new_v4']]
     role_va_long = [x for x in role_va if x['num_windows'] >= 2]
     body_tr, body_va = body_splits['train'], body_splits['val']
+    body_va_eval = list(body_va)
+    rng.shuffle(body_va_eval)
+    body_va_eval = body_va_eval[:360]
     del role_rows, body_rows
     gc.collect()
 
@@ -595,7 +598,7 @@ def run_v8_training(
             ll2, ll1, ly2, ly1 = predict_role_v7_logits(model, role_va_long, pad_id, device, batch_size=20, is_xla=is_xla)
             long_acc = eval_roles_metrics(ll2, ll1, ly2, ly1, v8_vocab)['l2_acc']
 
-        sp_m = eval_body_v8_fast(model, body_va[:280], pad_id, device, lexicon=lexicon, span_threshold=0.0, batch_size=10, is_xla=is_xla)
+        sp_m = eval_body_v8_fast(model, body_va_eval, pad_id, device, lexicon=lexicon, span_threshold=0.0, batch_size=10, is_xla=is_xla)
         oot_f1 = _harmonic(oot_m['oot_rejection_recall'], oot_m['in_taxonomy_retention'])
         combo = (
             0.23 * r_m['l2_acc']

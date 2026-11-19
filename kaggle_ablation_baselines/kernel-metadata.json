@@ -1,0 +1,19 @@
+{
+  "id": "sunlitung/xdata-ablation-baselines-b-c-d",
+  "title": "XData Ablation Baselines B C D",
+  "code_file": "run_baselines_kaggle.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "keywords": [],
+  "dataset_sources": [
+    "sunlitung/xdata-v81-training-bundle"
+  ],
+  "kernel_sources": [],
+  "competition_sources": [],
+  "model_sources": [],
+  "machine_shape": "NvidiaTeslaT4"
+}

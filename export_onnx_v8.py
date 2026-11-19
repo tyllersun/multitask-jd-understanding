@@ -515,6 +515,9 @@ def main():
 
     tok_dir = CKPT_DIR / 'tokenizer'
     tokenizer = AutoTokenizer.from_pretrained(str(tok_dir) if tok_dir.exists() else BACKBONE, use_fast=True)
+    if not (tok_dir / 'tokenizer.json').exists():
+        tok_dir.mkdir(parents=True, exist_ok=True)
+        tokenizer.save_pretrained(str(tok_dir))
     pad_id = int(tokenizer.pad_token_id or 1)
 
     ckpt_path = CKPT_DIR / 'xdata_unified_fp32_v8.pt'
@@ -540,6 +543,10 @@ def main():
     d_ht = torch.tensor([1.0, 0.0], dtype=torch.float32)
 
     print(f'[ExportONNX-v8] Exporting {ckpt_path.name} -> {fp32_onnx.name}...', flush=True)
+    import inspect
+    export_kwargs = {}
+    if 'dynamo' in inspect.signature(torch.onnx.export).parameters:
+        export_kwargs['dynamo'] = False
     torch.onnx.export(
         wrapper,
         (d_ids, d_attn, d_it, d_ib, d_cm, d_ht),
@@ -562,7 +569,7 @@ def main():
         },
         opset_version=17,
         do_constant_folding=True,
-        dynamo=False,
+        **export_kwargs,
     )
 
     names = ('input_ids', 'attention_mask', 'is_title_mask', 'is_body_mask', 'chunk_mask', 'has_title')
@@ -571,10 +578,10 @@ def main():
     p_attn = torch.ones((3, 2, 29), dtype=torch.long)
     p_attn[1, 0, 18:] = 0
     p_attn[2, 1, 12:] = 0
-    p_it = torch.zeros((3, 2, 29), dtype=torch.float32); p_it[:, :, 1:6] = 1.0
-    p_ib = torch.zeros((3, 2, 29), dtype=torch.float32); p_ib[:, :, 6:18] = 1.0
-    p_ib = p_ib * p_attn.float()
-    p_cm = torch.tensor([[1.0, 1.0], [1.0, 0.0], [1.0, 1.0]], dtype=torch.float32)
+    p_it = torch.zeros((3, 2, 29), dtype=torch.long); p_it[:, :, 1:6] = 1
+    p_ib = torch.zeros((3, 2, 29), dtype=torch.long); p_ib[:, :, 6:18] = 1
+    p_ib = p_ib * p_attn
+    p_cm = torch.tensor([[1, 1], [1, 0], [1, 1]], dtype=torch.long)
     p_ht = torch.tensor([1.0, 1.0, 0.0], dtype=torch.float32)
     parity_example = (p_ids, p_attn, p_it, p_ib, p_cm, p_ht)
     inputs = {name: value.numpy() for name, value in zip(names, parity_example)}
@@ -594,7 +601,9 @@ def main():
     s_idx = torch.tensor([6, 8, 10], dtype=torch.long)
     e_idx = torch.tensor([7, 10, 11], dtype=torch.long)
     with torch.no_grad():
-        pt_cat_p, pt_asrt_p = base.forward_span_details(h_p, zl_p, s_idx, e_idx)
+        pt_cat_p, pt_asrt_p = base.span_head.forward_span_details(
+            h_p.unsqueeze(0), zl_p.unsqueeze(0), torch.zeros_like(s_idx), s_idx, e_idx,
+        )
     np_cat_p, np_asrt_p = _numpy_span_details_v7(
         h_p.numpy(), zl_p.numpy(), s_idx.numpy(), e_idx.numpy(), sp_weights_parity,
     )
@@ -614,9 +623,13 @@ def main():
     t2, t1, alpha, dl2, dl1, fl2 = calibrate_role_params_v7(va_l2, va_l1, va_y2, v8_vocab)
     rc_thresholds, rc_curve = optimize_risk_coverage_thresholds(va_l2, va_l1, va_y2, v8_vocab, t2=t2, t1=t1, alpha=alpha)
 
-    # 2. Calibrate Skill Span Threshold on Unseen-Company Body Val
+    # 2. Calibrate Skill Span Threshold on Balanced Unseen-Company Body Val (ASCII + CJK/v8.1)
     body_rows = load_jsonl(BODIES_V8_PATH)
-    body_va_raw = [r for r in body_rows if r['split'] == 'val'][:350]
+    body_va_all = [r for r in body_rows if r['split'] == 'val']
+    import random as _random
+    _rng_va = _random.Random(2028)
+    _rng_va.shuffle(body_va_all)
+    body_va_raw = body_va_all[:450]
     body_te_raw = [r for r in body_rows if r['split'] == 'test']
     va_cache = _collect_ort_body_cache_v8(evaluator, body_va_raw, tokenizer, pad_id=pad_id, lexicon=lexicon, min_score_cache=-0.50)
 

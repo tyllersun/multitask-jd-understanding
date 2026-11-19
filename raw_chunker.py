@@ -181,6 +181,8 @@ def _pack_candidate_slices(raw_body: str, prefix_tokens_est: int, *, max_windows
 
     if len(raw_windows) <= max_windows:
         return raw_windows
+    if max_windows <= 1:
+        return raw_windows[:1]
 
     # Keep first max_windows - 1 windows and a final window from the tail qualification area
     head_wins = raw_windows[: max_windows - 1]

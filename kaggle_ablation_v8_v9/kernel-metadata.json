@@ -1,0 +1,19 @@
+{
+  "id": "sunlitung/xdata-ablation-v8-v9",
+  "title": "XData Ablation V8 V9",
+  "code_file": "run_v8_v9_ablations_kaggle.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "keywords": [],
+  "dataset_sources": [
+    "sunlitung/xdata-v81-training-bundle"
+  ],
+  "kernel_sources": [],
+  "competition_sources": [],
+  "model_sources": [],
+  "machine_shape": "NvidiaTeslaT4"
+}

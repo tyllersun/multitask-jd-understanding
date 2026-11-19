@@ -1,0 +1,53 @@
+{
+  "v81_fp32_calibrated": {
+    "l1_acc": 0.9269,
+    "l2_acc": 0.8899,
+    "l2_macro_f1": 0.8875,
+    "tree_consistency": 1.0,
+    "conf70_cov": 0.8695,
+    "conf70_acc": 0.9423,
+    "oot_n": 82,
+    "oot_rejection_recall": 0.5,
+    "in_taxonomy_n": 2053,
+    "in_taxonomy_retention": 0.9537,
+    "accepted_l2_acc": 0.9055,
+    "nll": 0.4938,
+    "ece": 0.0217,
+    "new18_l2_acc": 0.931,
+    "long_l2_acc": 0.9199,
+    "ultra_long_l2_acc": 0.917,
+    "ultra_long_n": 275
+  },
+  "ablation_no_f64_calib": {
+    "l1_acc": 0.9279,
+    "l2_acc": 0.8899,
+    "l2_macro_f1": 0.8826,
+    "tree_consistency": 1.0,
+    "conf70_cov": 0.8704,
+    "conf70_acc": 0.9424,
+    "oot_n": 82,
+    "oot_rejection_recall": 0.5122,
+    "in_taxonomy_n": 2053,
+    "in_taxonomy_retention": 0.9518,
+    "accepted_l2_acc": 0.9048,
+    "nll": 0.5306,
+    "ece": 0.0401,
+    "new18_l2_acc": 0.9363,
+    "long_l2_acc": 0.9156,
+    "ultra_long_l2_acc": 0.9132,
+    "ultra_long_n": 275
+  },
+  "v81_fp32_skills_fast": {
+    "term_p": 0.5305,
+    "term_r": 0.4452,
+    "term_f1": 0.4841,
+    "cjk_r": 0.2874,
+    "ascii_r": 0.7242,
+    "matched_assert_acc": 0.6585,
+    "zone_macro_f1": 0.4532,
+    "negated_leak_rate": 0.00425,
+    "ultra_long_term_f1": 0.5535,
+    "ultra_long_term_r": 0.5888,
+    "ultra_long_n": 220
+  }
+}

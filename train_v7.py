@@ -88,8 +88,8 @@ def _mps_bucket_len(L: int) -> int:
 
 
 def _split_mps_microbatches(items: list[dict], *, device: torch.device, max_windows: int = 8) -> list[list[dict]]:
-    """Split a batch into memory-safe microbatches on Apple Silicon MPS (no-op on CUDA/XLA/CPU)."""
-    if device.type != 'mps' or len(items) <= 1:
+    """Split a batch into memory-safe microbatches on Apple Silicon MPS and bounded-VRAM CUDA GPUs (e.g. 16GB T4)."""
+    if device.type not in ('mps', 'cuda') or len(items) <= 1:
         return [items]
     chunks: list[list[dict]] = []
     cur: list[dict] = []
