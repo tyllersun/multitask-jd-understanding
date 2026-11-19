@@ -18,7 +18,7 @@ from pathlib import Path
 import re
 import sys
 
-PIPELINES_ROOT = Path('/Users/tyllersun/Desktop/xhange/xdata-pipelines')
+PIPELINES_ROOT = Path(__file__).resolve().parent.parent / 'xdata-pipelines'
 if str(PIPELINES_ROOT) not in sys.path:
     sys.path.insert(0, str(PIPELINES_ROOT))
 
@@ -56,18 +56,15 @@ def _norm_company(name: str | None) -> str:
 
 def _simhash64(text: str) -> int:
     """Fast 64-bit character 4-gram SimHash for near-duplicate job body detection."""
-    clean = _WS_PUNCT.sub('', (text or '').lower())[:1600]
+    clean = _WS_PUNCT.sub('', normalize(text or ''))
     if len(clean) < 20:
         return int(hashlib.md5(clean.encode()).hexdigest()[:16], 16)
     v = [0] * 64
-    step = max(1, len(clean) // 160)
-    for i in range(0, len(clean) - 3, step):
-        h = int(hashlib.md5(clean[i: i + 4].encode()).hexdigest()[:16], 16)
+    grams = Counter(clean[i:i + 4] for i in range(len(clean) - 3))
+    for gram, count in grams.items():
+        h = int.from_bytes(hashlib.blake2b(gram.encode(), digest_size=8).digest())
         for b in range(64):
-            if (h >> b) & 1:
-                v[b] += 1
-            else:
-                v[b] -= 1
+            v[b] += count if (h >> b) & 1 else -count
     out = 0
     for b in range(64):
         if v[b] > 0:
@@ -79,24 +76,79 @@ def _hamming(a: int, b: int) -> int:
     return (a ^ b).bit_count()
 
 
+def _bands(value: int, max_hamming: int = 4):
+    shift = 0
+    bands = max_hamming + 1
+    for band in range(bands):
+        width = 64 // bands + (band < 64 % bands)
+        yield band, (value >> shift) & ((1 << width) - 1)
+        shift += width
+
+
+def _joint_splits(roles: list[dict], bodies: list[dict]) -> None:
+    rows = [*roles, *bodies]
+    parents = list(range(len(rows)))
+    anchors = {}
+    buckets = defaultdict(dict)
+
+    def root(i):
+        while parents[i] != i:
+            parents[i] = parents[parents[i]]
+            i = parents[i]
+        return i
+
+    def union(i, j):
+        a, b = root(i), root(j)
+        parents[max(a, b)] = min(a, b)
+
+    row_keys = []
+    for i, row in enumerate(rows):
+        raw = row.get('body') or ''
+        clean = _WS_PUNCT.sub('', normalize(raw))
+        keys = []
+        if company := _norm_company(row.get('company_name')):
+            keys.append('company:' + company)
+        if job := row.get('job_id'):
+            keys.append('job:' + job)
+        if len(clean) >= 20:
+            keys.append('body:' + hashlib.sha256(clean.encode()).hexdigest())
+        for key in keys:
+            union(i, anchors.setdefault(key, i))
+        if len(clean) >= 120:
+            fingerprint = _simhash64(raw)
+            for band in _bands(fingerprint):
+                for prev, prev_index in buckets[band].items():
+                    if _hamming(fingerprint, prev) <= 4:
+                        union(i, prev_index)
+                buckets[band].setdefault(fingerprint, i)
+        row_keys.append(keys or ['title:' + normalize(row.get('title') or '')])
+
+    group_keys = {}
+    for i, keys in enumerate(row_keys):
+        key = min(keys)
+        group = root(i)
+        group_keys[group] = min(group_keys.get(group, key), key)
+    for i, row in enumerate(rows):
+        row['split'] = _company_group_split('', group_keys[root(i)])
+
+
 def _near_dedup_rows(rows: list[dict], *, max_hamming: int = 4) -> list[dict]:
-    """Deduplicate exact normalized bodies + near-duplicate bodies via 4-band SimHash LSH."""
-    seen_exact: set[str] = set()
+    """Deduplicate exact normalized bodies + near-duplicate bodies via SimHash LSH."""
+    seen_exact: set[tuple[str, str]] = set()
     buckets: dict[tuple[int, int], list[int]] = defaultdict(list)
     kept: list[dict] = []
     dup_exact = dup_near = 0
 
     for r in rows:
         body = (r.get('body') or '').strip()
-        key_exact = hashlib.md5((_WS_PUNCT.sub('', (r.get('title') or '').lower()) + '|' + _WS_PUNCT.sub('', body.lower())[:1200]).encode()).hexdigest()
+        key_exact = (normalize(r.get('title') or ''), _WS_PUNCT.sub('', normalize(body)))
         if key_exact in seen_exact:
             dup_exact += 1
             continue
         sh = _simhash64(body)
         is_near = False
         if len(body) >= 120:
-            for band in range(4):
-                bkey = (band, (sh >> (band * 16)) & 0xFFFF)
+            for bkey in _bands(sh, max_hamming):
                 for prev in buckets[bkey]:
                     if _hamming(sh, prev) <= max_hamming:
                         is_near = True
@@ -108,8 +160,8 @@ def _near_dedup_rows(rows: list[dict], *, max_hamming: int = 4) -> list[dict]:
             continue
         seen_exact.add(key_exact)
         if len(body) >= 120:
-            for band in range(4):
-                buckets[(band, (sh >> (band * 16)) & 0xFFFF)].append(sh)
+            for bkey in _bands(sh, max_hamming):
+                buckets[bkey].append(sh)
         kept.append(r)
     print(f'  [Dedup] in={len(rows)} -> kept={len(kept)} (exact_dups={dup_exact}, near_dups={dup_near})', flush=True)
     return kept
@@ -221,7 +273,10 @@ def build_v8_bodies(canon_map: dict[str, str]):
 
     deduped = _near_dedup_rows(merged_raw)
 
-    # Strict company-group split (guarantees 0% company leakage between train and val/test!)
+    return deduped
+
+
+def write_v8_bodies(deduped):
     split_counts = Counter()
     co_by_split: dict[str, set[str]] = defaultdict(set)
     cat_counts = Counter()
@@ -231,8 +286,7 @@ def build_v8_bodies(canon_map: dict[str, str]):
     with BODIES_V8_PATH.open('w', encoding='utf-8') as fout:
         for r in deduped:
             co_norm = _norm_company(r.get('company_name'))
-            sp = _company_group_split(co_norm, r['body_hash'])
-            r['split'] = sp
+            sp = r['split']
             split_counts[sp] += 1
             if co_norm:
                 co_by_split[sp].add(co_norm)
@@ -345,30 +399,17 @@ def build_v8_roles():
     print(f'  Reconciled old v6 OOT against v4: upgraded_to_new_role={upgraded_old_oot}, dropped_stale_ambiguous_oot={dropped_stale_oot}', flush=True)
     deduped = _near_dedup_rows(combined)
 
-    # Company-grouped split (when company_name present; else title+body hash group)
-    # Stratified fallback for ultra-rare tail roles (<15 rows) so every role appears in train!
-    role_totals = Counter(r['role_id'] for r in deduped)
-    role_val_seen = Counter()
-    role_test_seen = Counter()
+    return deduped, new_v4_roles
+
+
+def write_v8_roles(deduped, new_v4_roles):
     split_counts = Counter()
     co_by_split: dict[str, set[str]] = defaultdict(set)
 
     with ROLES_V8_PATH.open('w', encoding='utf-8') as fout:
         for r in deduped:
             co_norm = _norm_company(r.get('company_name'))
-            fb_key = r['job_id'] or hashlib.md5((r['title'] + r['body'][:200]).encode()).hexdigest()
-            sp = _company_group_split(co_norm, fb_key)
-            # Ensure tiny tail classes still keep >=70% in train
-            if role_totals[r['role_id']] < 15 and sp != 'train':
-                if sp == 'val' and role_val_seen[r['role_id']] >= 2:
-                    sp = 'train'
-                elif sp == 'test' and role_test_seen[r['role_id']] >= 2:
-                    sp = 'train'
-            if sp == 'val':
-                role_val_seen[r['role_id']] += 1
-            elif sp == 'test':
-                role_test_seen[r['role_id']] += 1
-            r['split'] = sp
+            sp = r['split']
             split_counts[sp] += 1
             if co_norm:
                 co_by_split[sp].add(co_norm)
@@ -387,8 +428,11 @@ def main():
     canon_map = json.loads(SKILL_CANON_PATH.read_text(encoding='utf-8')) if SKILL_CANON_PATH.exists() else {}
     print(f'[BuildV8Datasets] Loaded {len(canon_map)} canonical skill mappings from {SKILL_CANON_PATH.name}', flush=True)
     build_v8_lexicon(canon_map)
-    build_v8_bodies(canon_map)
-    build_v8_roles()
+    bodies = build_v8_bodies(canon_map)
+    roles, new_roles = build_v8_roles()
+    _joint_splits(roles, bodies)
+    write_v8_bodies(bodies)
+    write_v8_roles(roles, new_roles)
 
 
 if __name__ == '__main__':

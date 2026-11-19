@@ -25,7 +25,7 @@ from transformers import AutoTokenizer
 from infer import DEFAULT_TAXONOMY_CSV, _trim_raw_span
 from model import SKILL_ASSERTIONS, build_sibling_mask, load_taxonomy_vocab, oot_orthogonality_loss
 from model_v7 import banded_pu_global_pointer_loss
-from model_v8 import XDataUnifiedModelV8, warm_start_v8_from_v7
+from model_v8 import XDataUnifiedModelV8
 from raw_chunker import (
     LZONE_NEGATED,
     MAX_SPAN_WIDTH_V7,
@@ -37,7 +37,7 @@ from raw_chunker import (
     pack_raw_jobs_batch,
 )
 from train_mac import BACKBONE, CKPT_DIR, DATA_DIR, eval_oot_rejection, eval_roles_metrics, load_jsonl
-from train_v6 import NUM_OOT_PROTOS_V6, OnlineSphericalEMeansOOT, _harmonic
+from train_v6 import NUM_OOT_PROTOS_V6, OnlineSphericalEMeansOOT, _harmonic, spherical_emeans_init
 from train_v7 import (
     CONFUSION_ROLES,
     _autocast_ctx,
@@ -93,76 +93,76 @@ def prepare_body_v8_items(
     tokenizer,
     *,
     splits_keep: tuple[str, ...] = ('train', 'val'),
+    lexicon: dict | None = None,
 ) -> dict[str, list[dict]]:
     """Pack full raw job descriptions into multi-window 17-class skill items with PU-lexicon & silver zone supervision."""
-    import raw_chunker as rc
-    # Temporarily point raw_chunker's SKILL_CAT_TO_IDX to V8 17-class map
-    orig_c2i = rc.SKILL_CAT_TO_IDX
-    rc.SKILL_CAT_TO_IDX = SKILL_CAT_V8_TO_IDX
-    try:
+    if lexicon is None and LEXICON_V8_PATH.exists():
+        lexicon = json.loads(LEXICON_V8_PATH.read_text(encoding='utf-8'))
+    if lexicon and lexicon.get('positive_skills'):
+        pos_lex = lexicon['positive_skills']
+        lex_matcher = body_rules._TermMatcher(sorted(pos_lex, key=lambda term: (-len(term), term)))
+    else:
         _, lex_matcher = body_rules.dictionary()
-        kept_rows = [r for r in body_rows if r.get('split') in splits_keep]
-        packed_all = pack_raw_jobs_batch(
-            kept_rows, tokenizer, max_windows=MAX_WINDOWS_V7, max_window_tokens=MAX_WINDOW_TOKENS_V7,
+    kept_rows = [r for r in body_rows if r.get('split') in splits_keep]
+    packed_all = pack_raw_jobs_batch(
+        kept_rows, tokenizer, max_windows=MAX_WINDOWS_V7, max_window_tokens=MAX_WINDOW_TOKENS_V7,
+    )
+    by_split: dict[str, list[dict]] = {sp: [] for sp in splits_keep}
+    t0 = time.time()
+    for idx, (r, packed) in enumerate(zip(kept_rows, packed_all)):
+        split = r['split']
+        raw_body = r.get('body') or ''
+        sup_wins = build_training_body_supervision(
+            r.get('title'), raw_body, r.get('skills') or (), packed['windows'], lex_matcher,
+            max_width=MAX_SPAN_WIDTH_V7, skill_cat_to_idx=SKILL_CAT_V8_TO_IDX,
         )
-        by_split: dict[str, list[dict]] = {sp: [] for sp in splits_keep}
-        t0 = time.time()
-        for idx, (r, packed) in enumerate(zip(kept_rows, packed_all)):
-            split = r['split']
-            raw_body = r.get('body') or ''
-            sup_wins = build_training_body_supervision(
-                r.get('title'), raw_body, r.get('skills') or (), packed['windows'], lex_matcher,
-                max_width=MAX_SPAN_WIDTH_V7,
-            )
-            max_l = max((w['length'] for w in sup_wins), default=1)
-            is_eval = (split != 'train')
-            slim_wins = []
-            has_cjk_skill = False
-            cats_present = set()
-            for w in sup_wins:
-                for sp in w['spans']:
-                    cats_present.add(sp[2])
-                entry = {
-                    'ids': w['ids'],
-                    'is_title': w['is_title'],
-                    'is_body': w['is_body'],
-                    'zone_labels': w['zone_labels'],
-                    'header_mask': w['header_mask'],
-                    'spans': w['spans'],
-                    'pu_ignores': w['pu_ignores'],
-                    'length': w['length'],
-                }
-                if is_eval:
-                    entry['raw_offsets'] = w['raw_offsets']
-                slim_wins.append(entry)
-
-            for sp in (r.get('skills') or ()):
-                t = sp.get('term') or ''
-                if any(ord(ch) > 127 for ch in t):
-                    has_cjk_skill = True
-                    break
-
-            item = {
-                'windows': slim_wins,
-                'has_title': packed['has_title'],
-                'num_windows': len(slim_wins),
-                'max_win_len': max_l,
-                'source': r.get('source') or 'unknown',
-                'has_cjk_skill': has_cjk_skill,
-                'cats_present': list(cats_present),
+        max_l = max((w['length'] for w in sup_wins), default=1)
+        is_eval = (split != 'train')
+        slim_wins = []
+        has_cjk_skill = False
+        cats_present = set()
+        for w in sup_wins:
+            for sp in w['spans']:
+                cats_present.add(sp[2])
+            entry = {
+                'ids': w['ids'],
+                'is_title': w['is_title'],
+                'is_body': w['is_body'],
+                'zone_labels': w['zone_labels'],
+                'header_mask': w['header_mask'],
+                'spans': w['spans'],
+                'pu_ignores': w['pu_ignores'],
+                'length': w['length'],
             }
             if is_eval:
-                item['raw_body'] = raw_body
-                item['gold_skills'] = [
-                    sp for sp in (r.get('skills') or ())
-                    if (sp.get('term') or '').strip() and sp.get('assertion') != 'negated'
-                ]
-            by_split[split].append(item)
-            if (idx + 1) % 3500 == 0:
-                print(f'  [PrepareBodyV8] {idx + 1}/{len(kept_rows)} ({time.time() - t0:.1f}s)', flush=True)
-        return by_split
-    finally:
-        rc.SKILL_CAT_TO_IDX = orig_c2i
+                entry['raw_offsets'] = w['raw_offsets']
+            slim_wins.append(entry)
+
+        for sp in (r.get('skills') or ()):
+            t = sp.get('term') or ''
+            if any(ord(ch) > 127 for ch in t):
+                has_cjk_skill = True
+                break
+
+        item = {
+            'windows': slim_wins,
+            'has_title': packed['has_title'],
+            'num_windows': len(slim_wins),
+            'max_win_len': max_l,
+            'source': r.get('source') or 'unknown',
+            'has_cjk_skill': has_cjk_skill,
+            'cats_present': list(cats_present),
+        }
+        if is_eval:
+            item['raw_body'] = raw_body
+            item['gold_skills'] = [
+                sp for sp in (r.get('skills') or ())
+                if (sp.get('term') or '').strip() and sp.get('assertion') != 'negated'
+            ]
+        by_split[split].append(item)
+        if (idx + 1) % 3500 == 0:
+            print(f'  [PrepareBodyV8] {idx + 1}/{len(kept_rows)} ({time.time() - t0:.1f}s)', flush=True)
+    return by_split
 
 
 def prepare_role_v8_items(
@@ -399,40 +399,42 @@ def eval_body_v8_fast(
     }
 
 
-def _apply_pcgrad(enc_params: list[torch.nn.Parameter], g_skill: list[torch.Tensor | None]) -> tuple[float, bool]:
-    """Compute cos(g_role, g_skill) on shared encoder params and apply symmetric PCGrad if conflicting (<0)."""
-    dot = 0.0
-    n_s = 0.0
-    n_r = 0.0
+def _apply_pcgrad(enc_params: list[torch.nn.Parameter], g_skill: list[torch.Tensor | None],
+                  *, amp_scale: float = 1.0) -> tuple[float, bool]:
+    """Compute projection coefficients in unscaled FP32 and combine unscaled gradients."""
+    scale = float(amp_scale) if amp_scale and math.isfinite(amp_scale) and amp_scale > 0.0 else 1.0
+    stats = []
     for p, gs in zip(enc_params, g_skill):
         if gs is None or p.grad is None:
             continue
-        gr = p.grad.detach()
-        dot += float((gs * gr).sum().item())
-        n_s += float((gs * gs).sum().item())
-        n_r += float((gr * gr).sum().item())
+        role = p.grad.detach().float()
+        skill = gs.detach().float() / scale
+        stats.append(torch.stack(((skill * role).sum(), skill.square().sum(), role.square().sum())))
+    dot, n_s, n_r = torch.stack(stats).sum(dim=0).tolist() if stats else (0.0, 0.0, 0.0)
+    if not (math.isfinite(dot) and math.isfinite(n_s) and math.isfinite(n_r)):
+        # Preserve non-finite role gradients so GradScaler skips this overflowed step cleanly.
+        return 0.0, False
 
     denom = math.sqrt(max(1e-12, n_s * n_r))
     cos_val = dot / denom if denom > 1e-9 else 0.0
     conflicted = dot < 0.0
 
-    # Combine g_skill + g_role (with PCGrad projection if dot < 0)
+    # Combine unscaled g_skill + g_role (with PCGrad projection if dot < 0)
     coeff_s_on_r = (dot / max(1e-12, n_r)) if conflicted else 0.0
     coeff_r_on_s = (dot / max(1e-12, n_s)) if conflicted else 0.0
     for p, gs in zip(enc_params, g_skill):
-        if gs is None and p.grad is None:
-            continue
         if gs is None:
             continue
+        gs_unscaled = gs.to(dtype=p.dtype) / scale
         if p.grad is None:
-            p.grad = gs.clone()
+            p.grad = gs_unscaled.clone()
             continue
         gr = p.grad
         if conflicted:
             # PCGrad: (gs - (dot/||gr||^2)*gr) + (gr - (dot/||gs||^2)*gs)
-            p.grad = (gs - coeff_s_on_r * gr) + (gr - coeff_r_on_s * gs)
+            p.grad = (gs_unscaled - coeff_s_on_r * gr) + (gr - coeff_r_on_s * gs_unscaled)
         else:
-            p.grad = gr + gs
+            p.grad = gr + gs_unscaled
     return cos_val, conflicted
 
 
@@ -454,7 +456,6 @@ def run_v8_training(
 
     v7_vocab = load_taxonomy_vocab(V3_TAX_CSV_PATH if V3_TAX_CSV_PATH.exists() else DEFAULT_TAXONOMY_CSV)
     v8_vocab = load_taxonomy_vocab(V4_TAX_CSV_PATH)
-    v8_tax_data = json.loads(V4_TAX_JSON_PATH.read_text(encoding='utf-8'))
     new_v4_roles = set(v8_vocab['l2_labels']) - set(v7_vocab['l2_labels'])
 
     lexicon = json.loads(LEXICON_V8_PATH.read_text(encoding='utf-8'))
@@ -468,7 +469,7 @@ def run_v8_training(
 
     print(f'[TrainV8] Preparing company-grouped V8 datasets (L1={len(v8_vocab["l1_labels"])}, L2={len(v8_vocab["l2_labels"])}, skill_cats={len(SKILL_CATEGORIES_V8)}, device={device}, pcgrad={use_pcgrad})...', flush=True)
     role_splits = prepare_role_v8_items(role_rows, tokenizer, v8_vocab, new_v4_roles, splits_keep=('train', 'val'))
-    body_splits = prepare_body_v8_items(body_rows, tokenizer, splits_keep=('train', 'val'))
+    body_splits = prepare_body_v8_items(body_rows, tokenizer, splits_keep=('train', 'val'), lexicon=lexicon)
     lex_items = prepare_lexicon_v8_items(lexicon, tokenizer)
 
     role_tr, role_va = role_splits['train'], role_splits['val']
@@ -511,27 +512,16 @@ def run_v8_training(
         num_oot_protos=NUM_OOT_PROTOS_V6,
         num_skill_cats=len(SKILL_CATEGORIES_V8),
     )
-    warm_v7 = CKPT_DIR / 'xdata_unified_fp32_v7.pt'
-    warm_v6 = CKPT_DIR / 'xdata_unified_fp32_v6.pt'
-    warm_src = warm_v7 if warm_v7.exists() else warm_v6
-    prev_sd = torch.load(warm_src, map_location='cpu', weights_only=True)
-    loaded_k, total_k = warm_start_v8_from_v7(model, prev_sd, v7_vocab, v8_vocab, v8_tax_data, tokenizer)
-    del prev_sd
     model.to(device)
-    print(f'[TrainV8] Warm-started {loaded_k}/{total_k} tensors from {warm_src.name} (+ semantic-init 18 new roles) on {device}', flush=True)
-
-    p2_anchor = F.normalize(model.role_head.w_l2.detach().clone(), dim=-1).to(device)
-    # Only anchor the 63 existing roles; let the 18 brand-new roles adapt freely!
-    old_l2_set = set(v7_vocab['l2_labels'])
-    anchor_weights = torch.tensor(
-        [0.025 / math.sqrt(role_counts_arr[i] + 1.0) if v8_vocab['l2_labels'][i] in old_l2_set else 0.0 for i in range(num_l2_tax)],
-        dtype=torch.float32,
-        device=device,
-    )
+    print(f'[TrainV8] Initialized from {BACKBONE} on {device}', flush=True)
 
     oot_tr_items = [x for x in role_tr if x['y_l2'] == num_l2_tax]
     z_oot = extract_oot_z_v7(model, oot_tr_items, pad_id=pad_id, device=device, batch_size=20, is_xla=is_xla)
-    init_w_oot = F.normalize(model.role_head.w_oot.detach().cpu().float(), dim=-1).numpy()
+    if not len(z_oot):
+        raise ValueError('V8 training requires out-of-taxonomy examples to initialize OOT prototypes')
+    init_w_oot, _ = spherical_emeans_init(z_oot, NUM_OOT_PROTOS_V6, seed=2028)
+    with torch.no_grad():
+        model.role_head.w_oot.copy_(torch.from_numpy(init_w_oot).to(device))
     emeans_tracker = OnlineSphericalEMeansOOT(init_w_oot, z_oot, seed=2028)
 
     # Balanced role sampling: boost 18 new v4 roles, long docs, hard decision samples, and tail classes
@@ -627,14 +617,13 @@ def run_v8_training(
         return combo
 
     base_score = -1.0 if skip_init_eval else _eval_and_score('Baseline v8 init (Step 0)')
-    best_score = -1.0
+    best_score = -float("inf")
     v8_fp32_path = CKPT_DIR / 'xdata_unified_fp32_v8.pt'
     v8_slim_path = CKPT_DIR / 'xdata_unified_v8_trainable.pt'
 
     if not no_save:
         init_state = {k: v.detach().cpu().float() for k, v in model.state_dict().items()}
-        torch.save(init_state, v8_fp32_path)
-        torch.save({k: v for k, v in init_state.items() if k != 'encoder.embeddings.word_embeddings.weight'}, v8_slim_path)
+        torch.save(init_state, CKPT_DIR / 'xdata_unified_fp32_v8_step0.pt')
         del init_state
 
     scaler = torch.amp.GradScaler('cuda', enabled=(device.type == 'cuda'))
@@ -702,7 +691,7 @@ def run_v8_training(
                 loss_span = (
                     loss_span
                     + F.cross_entropy(cat_l.float() + 0.30 * log_prior_cat, y_cat.to(device), ignore_index=-100, label_smoothing=0.04)
-                    + 1.40 * F.cross_entropy(asrt_l.float(), y_asrt.to(device), ignore_index=-100, label_smoothing=0.02)
+                    + 1.40 * F.cross_entropy(asrt_l.float() + 0.30 * log_prior_asrt, y_asrt.to(device), ignore_index=-100, label_smoothing=0.02)
                 )
 
             lex_loss = None
@@ -764,14 +753,12 @@ def run_v8_training(
                 weight=zone_class_weights,
                 ignore_index=-100,
             )
-            w2_norm = F.normalize(model.role_head.w_l2.float(), dim=-1)
             loss_role = (
                 ce_loss
                 + loss_zone_r
                 + 0.35 * static_sibling_margin_loss(cos_l2, y2_dev, sibling_mask, margin=0.18)
                 + 0.50 * static_hard_confusion_margin_loss(cos_l2, y2_dev, num_l2_tax, margin=0.20)
                 + 0.55 * static_bidirectional_oot_margin_loss(cos_l2, cos_oot_max, y2_dev, sample_w, num_l2_tax, oot_margin=0.16, pos_margin=0.16)
-                + (anchor_weights * (w2_norm - p2_anchor).pow(2).sum(dim=-1)).sum()
                 + 0.08 * oot_orthogonality_loss(model.role_head.w_oot)
             )
 
@@ -788,14 +775,14 @@ def run_v8_training(
 
         running_r.append(step_loss_r)
 
+        scaler.unscale_(optimizer)
         if g_skill_enc is not None:
-            cos_val, conflicted = _apply_pcgrad(enc_params, g_skill_enc)
+            cos_val, conflicted = _apply_pcgrad(enc_params, g_skill_enc, amp_scale=scaler.get_scale())
             running_cos.append(cos_val)
             if conflicted:
                 conflict_steps += 1
             del g_skill_enc
 
-        scaler.unscale_(optimizer)
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         prev_scale = scaler.get_scale()
         scaler.step(optimizer)

@@ -472,6 +472,7 @@ def build_training_body_supervision(
     lex_matcher,
     *,
     max_width: int = MAX_SPAN_WIDTH_V7,
+    skill_cat_to_idx: dict[str, int] = SKILL_CAT_TO_IDX,
 ) -> list[dict]:
     """Build multi-window gold skill spans (keeping nested terms), zone_labels, header_mask, and PU-lexicon mask."""
     char_zone, header_ranges, clause_ranges = _build_char_zone_and_headers(raw_title, raw_body)
@@ -487,7 +488,7 @@ def build_training_body_supervision(
     seen_char_spans: set[tuple[int, int]] = set()
     for sp in ordered_gold:
         term = sp['term'].strip()
-        cat_idx = SKILL_CAT_TO_IDX.get(sp.get('skill_category') or 'other', SKILL_CAT_TO_IDX['other'])
+        cat_idx = skill_cat_to_idx.get(sp.get('skill_category') or 'other', skill_cat_to_idx['other'])
         gold_assert = sp.get('assertion') or 'mentioned'
         if gold_assert not in SKILL_ASSERT_TO_IDX:
             gold_assert = 'mentioned'

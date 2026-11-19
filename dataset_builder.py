@@ -18,8 +18,8 @@ from xdata_pipeline.cleaning.contracts import normalize
 PROJECT = 'x-data-510511'
 ROOT = Path(__file__).resolve().parent
 DATA_DIR = ROOT / 'data'
-TAXONOMY_CSV = Path('/Users/tyllersun/Desktop/xhange/xdata-pipelines/dbt/seeds/job_role_taxonomy.csv')
-SKILL_ALIASES_CSV = Path('/Users/tyllersun/Desktop/xhange/xdata-pipelines/dbt/seeds/skill_aliases.csv')
+TAXONOMY_CSV = (Path(__file__).resolve().parent.parent / 'xdata-pipelines/dbt/seeds/job_role_taxonomy.csv')
+SKILL_ALIASES_CSV = (Path(__file__).resolve().parent.parent / 'xdata-pipelines/dbt/seeds/skill_aliases.csv')
 VALID_CATEGORIES = frozenset({
     'business', 'cloud', 'data', 'database', 'design', 'devops',
     'framework', 'hardware', 'language', 'office', 'other', 'security', 'soft_skill',

@@ -10,7 +10,6 @@ import random
 import time
 
 import numpy as np
-from scipy.optimize import minimize
 from sklearn.metrics import accuracy_score, f1_score
 import torch
 import torch.nn.functional as F
@@ -28,6 +27,7 @@ from condenser import (
     extract_all_valid_body_segments,
 )
 from infer import DEFAULT_LEXICON_JSON, DEFAULT_TAXONOMY_CSV, XDataLocalPredictor, decode_hierarchical_role, decode_spans_from_outputs
+from role_calibration import fit_role_temperatures
 from model import (
     MAX_SPAN_WIDTH,
     SKILL_ASSERTIONS,
@@ -721,25 +721,10 @@ def eval_from_body_cache(cached: list[dict], *, span_threshold: float, merge_dic
 
 
 def calibrate_role_params(l2_val, l1_val, y2_val, vocab) -> tuple[float, float, float, float, float, float]:
-    """Calibrate temperatures (t2, t1, alpha) on valid taxonomy + sweep OOT gate thresholds."""
-    num_l2 = len(vocab['l2_labels'])
-    in_tax = np.asarray(y2_val) < num_l2
-    l2_in, l1_in, y2_in = l2_val[in_tax, :num_l2], l1_val[in_tax, :len(vocab['l1_labels'])], y2_val[in_tax]
-    parent_idx = np.asarray(vocab['parent_l1_idx'], dtype=np.int64)
-
-    def nll(params):
-        t2, t1, alpha = params
-        if t2 <= 0.1 or t1 <= 0.1 or alpha < 0.0 or alpha > 2.0:
-            return 1e6
-        s2 = l2_in / t2; s1 = l1_in / t1
-        lp2 = s2 - np.log(np.exp(s2 - s2.max(axis=1, keepdims=True)).sum(axis=1, keepdims=True)) - s2.max(axis=1, keepdims=True)
-        lp1 = s1 - np.log(np.exp(s1 - s1.max(axis=1, keepdims=True)).sum(axis=1, keepdims=True)) - s1.max(axis=1, keepdims=True)
-        joint = lp2 + alpha * lp1[:, parent_idx]
-        joint = joint - np.log(np.exp(joint - joint.max(axis=1, keepdims=True)).sum(axis=1, keepdims=True)) - joint.max(axis=1, keepdims=True)
-        return float(-joint[np.arange(len(y2_in)), y2_in].mean())
-
-    res = minimize(nll, x0=[1.0, 1.0, 0.45], bounds=[(0.25, 3.0), (0.25, 3.0), (0.0, 1.5)], method='L-BFGS-B')
-    t2, t1, alpha = float(res.x[0]), float(res.x[1]), float(res.x[2])
+    """Calibrate temperatures and sweep OOT gate thresholds."""
+    t2, t1, alpha = fit_role_temperatures(
+        l2_val, l1_val, y2_val, vocab, bounds=[(0.25, 3.0), (0.25, 3.0), (0.0, 1.5)],
+    )
 
     # Sweep OOT threshold defaults on role_va so in_taxonomy_retention >= 0.96 and OOT recall is maximized
     best_cfg = (0.28, 0.55, 0.18)

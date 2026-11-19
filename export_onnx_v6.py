@@ -25,7 +25,7 @@ from export_onnx import (
     _ort_predict_role_logits,
 )
 from infer import DEFAULT_LEXICON_JSON, DEFAULT_TAXONOMY_CSV
-from model import DualZoneRoleHead, XDataMacUnifiedModel, load_taxonomy_vocab
+from model import SKILL_CATEGORIES, DualZoneRoleHead, XDataMacUnifiedModel, load_taxonomy_vocab
 from train_mac import (
     BACKBONE,
     CKPT_DIR,
@@ -123,9 +123,14 @@ def evaluate_yellow_hard_test_batched(bundle_dir: Path, rows: list[dict], batch_
             best_l2 = int(joint[:num_l2].argmax())
             best_l1 = int(parent_l1_idx[best_l2])
 
-            sorted_probs = np.sort(p2[:num_l2])[::-1]
-            l2_conf = float(p2[best_l2])
-            margin = l2_conf - (float(sorted_probs[1]) if len(sorted_probs) > 1 else 0.0)
+            p2_in = p2[:num_l2]
+            l2_conf = float(p2_in[best_l2])
+            if len(p2_in) > 1:
+                top2 = np.argpartition(p2_in, -2)[-2:]
+                runner_up = float(p2_in[top2[0]] if top2[1] == best_l2 else p2_in[top2[1]] if top2[0] == best_l2 else max(p2_in[top2[0]], p2_in[top2[1]]))
+            else:
+                runner_up = 0.0
+            margin = l2_conf - runner_up
             l1_conf = float(p1[best_l1])
             oot_prob = float(p2[num_l2]) if len(p2) > num_l2 else 0.0
             pred_role = l2_labels[best_l2]
@@ -308,6 +313,7 @@ def main():
 
     manifest = {
         'model_name': 'xdata-unified-onnx-v6',
+        'skill_categories': list(SKILL_CATEGORIES),
         'version': 'v6',
         'num_oot_protos': NUM_OOT_PROTOS_V6,
         'calibration': calib_cfg,

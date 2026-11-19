@@ -18,7 +18,7 @@ import sys
 import threading
 import time
 
-PIPELINES_ROOT = Path('/Users/tyllersun/Desktop/xhange/xdata-pipelines')
+PIPELINES_ROOT = Path(__file__).resolve().parent.parent / 'xdata-pipelines'
 if str(PIPELINES_ROOT) not in sys.path:
     sys.path.insert(0, str(PIPELINES_ROOT))
 
@@ -90,6 +90,9 @@ def main():
     role_classification.taxonomy.cache_clear()
     v4_idx = role_classification.taxonomy()
     revision = role_classification.planning_revision()
+    bundle_manifest = json.loads((BUNDLE_V8_DIR / 'model_manifest.json').read_text())
+    if bundle_manifest.get('taxonomy_fingerprint') != v4_idx.fingerprint:
+        raise ValueError('V8 bundle requires its matching taxonomy checkout')
     print(f'[BackfillV8] Active taxonomy: {v4_idx.version} (L2={len(v4_idx.families)}, fp={v4_idx.fingerprint[:12]}, rev={revision[:12]})', flush=True)
 
     if not args.skip_upload and args.dry_run_limit == 0:
@@ -100,7 +103,7 @@ def main():
     # store.put(..., generation=0) handles resume idempotency natively without listing 100k+ old GCS blobs.
     existing_scopes: set[str] = set()
     existing_paths: set[str] = set()
-    local_done_log = Path('/Users/tyllersun/Desktop/xhange/xdata-local-distill/data/backfill_v8_done_scopes.txt')
+    local_done_log = (Path(__file__).resolve().parent / 'data/backfill_v8_raw_role_v1_done_scopes.txt')
     if local_done_log.exists():
         existing_scopes = set(local_done_log.read_text(encoding='utf-8').splitlines())
         print(f'[BackfillV8 Stage 1] Resuming: {len(existing_scopes)} already-processed v4 scopes from local log', flush=True)
@@ -196,7 +199,7 @@ def main():
     written_cnt = 0
     now_iso = datetime.now(timezone.utc).isoformat()
     t_onnx = time.time()
-    pred_out_path = Path('/Users/tyllersun/Desktop/xhange/xdata-local-distill/data/v8_backfill_predictions.jsonl')
+    pred_out_path = (Path(__file__).resolve().parent / 'data/v8_backfill_predictions.jsonl')
     pred_fout = pred_out_path.open('a', encoding='utf-8') if args.dry_run_limit == 0 else None
 
     print(
@@ -221,7 +224,6 @@ def main():
             lp2 = s2 - np.log(np.exp(s2 - s2.max(axis=1, keepdims=True)).sum(axis=1, keepdims=True)) - s2.max(axis=1, keepdims=True)
             lp1 = s1 - np.log(np.exp(s1 - s1.max(axis=1, keepdims=True)).sum(axis=1, keepdims=True)) - s1.max(axis=1, keepdims=True)
             joint = lp2 + alpha * lp1[:, parent_ext]
-            part_sorted = np.sort(p2[:, :num_l2], axis=1)
 
             for bi, item in enumerate(b_rows):
                 processed += 1
@@ -229,7 +231,7 @@ def main():
                 best_l2 = int(joint[bi, :num_l2].argmax())
                 best_l1 = int(parent_l1_idx[best_l2])
                 l2_conf = float(p2[bi, best_l2])
-                margin = l2_conf - float(part_sorted[bi, -2])
+                margin = l2_conf - float(np.max(np.delete(p2[bi, :num_l2], best_l2), initial=0))
                 l1_conf = float(p1[bi, best_l1])
                 oot_prob = float(p2[bi, num_l2])
                 pred_role = l2_labels[best_l2]
@@ -248,7 +250,10 @@ def main():
                     # Store high-precision local_model role lookup in GCS
                     clauses = role_classification.responsibility_clauses(item['body']) or (item['body'][:140].strip(),)
                     req_fp = digest(['xdata-unified-onnx-v8', item['tk'], item['bh'], v4_idx.fingerprint])
-                    record_id = digest(['xdata-unified-onnx-v8', item['job_id'], item['scope'], req_fp])
+                    record_id = role_publication.lookup_record_id(
+                        'xdata-unified-onnx-v8', item['job_id'], item['scope'], req_fp,
+                        taxonomy_fingerprint=v4_idx.fingerprint, inference_revision=role_publication.ROLE_INFERENCE_REVISION,
+                    )
                     lookup_path = role_publication.PREFIX + record_id + '.json'
                     if lookup_path not in existing_paths:
                         row_obj = {
@@ -261,6 +266,8 @@ def main():
                                     'role_id': pred_role,
                                     'confidence': round(l2_conf, 6),
                                     'taxonomy_fingerprint': v4_idx.fingerprint,
+                                    'lookup_revision': 2,
+                                    'inference_revision': role_publication.ROLE_INFERENCE_REVISION,
                                     'request_fingerprint': req_fp,
                                     'planning_revision': revision,
                                 },

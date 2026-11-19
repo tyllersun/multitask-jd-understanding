@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import sys
 
-PIPELINES_ROOT = Path('/Users/tyllersun/Desktop/xhange/xdata-pipelines')
+PIPELINES_ROOT = Path(__file__).resolve().parent.parent / 'xdata-pipelines'
 if str(PIPELINES_ROOT) not in sys.path:
     sys.path.insert(0, str(PIPELINES_ROOT))
 
