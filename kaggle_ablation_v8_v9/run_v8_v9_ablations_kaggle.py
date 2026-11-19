@@ -47,7 +47,7 @@ def main():
     subprocess.run(
         [
             sys.executable, '-u', 'benchmark_study/run_kaggle_ablation_suite.py',
-            '--models', 'xdata_v8_pre_expansion', 'ablation_no_pcgrad', 'ablation_single_window', 'xdata_v9_sp_dychunk',
+            '--models', 'ablation_single_window', 'xdata_v9_sp_dychunk',
             '--steps', '3000',
             '--out-dir', str(OUT_DIR),
         ],

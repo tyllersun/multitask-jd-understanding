@@ -132,11 +132,16 @@ def _upload_private_dataset(stage_dir: Path):
 
 
 def main():
+    import sys
+    dataset_only = '--dataset-only' in sys.argv[1:]
     with tempfile.TemporaryDirectory(prefix='xdata-v81-kaggle-') as tmp:
         stage_dir = Path(tmp)
         _build_bundles(stage_dir)
         _upload_private_dataset(stage_dir)
 
+    if dataset_only:
+        print('[PackageKaggle] --dataset-only set; skipping kernel push.', flush=True)
+        return
     print('[PackageKaggle] Pushing private Kaggle T4 kernel...', flush=True)
     subprocess.run(['kaggle', 'kernels', 'push', '-p', str(KAGGLE_DIR)], check=True)
     print('[PackageKaggle] Kernel pushed! Monitor with: kaggle kernels status sunlitung/xdata-v8-1-train-and-export', flush=True)
