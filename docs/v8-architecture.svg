@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="1066" viewBox="0 0 1140 1066" role="img" aria-labelledby="title desc">
+<title id="title">XData Unified Model V8 architecture</title><desc id="desc">Raw job text is packed and encoded with multilingual E5, fused across windows and scored by a latent zone head. The role branch uses hierarchical cosine prototypes and selective routing. The skill branch proposes banded spans and classifies category and assertion in NumPy, followed by offset-based decoding. Training uses weak supervision and encoder-only PCGrad.</desc>
+<defs><marker id="arr" markerWidth="9" markerHeight="9" refX="7.6" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L8,4 L0,8 Z" fill="#64798c"/></marker></defs>
+<rect x="0" y="0" width="1140" height="1066" rx="0" fill="#ffffff" stroke="#ffffff" stroke-width="1.35"/>
+<text x="24" y="30" text-anchor="start" fill="#325e83" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="700">A</text>
+<text x="58" y="30" text-anchor="start" fill="#172939" font-family="Helvetica, Arial, sans-serif" font-size="20" font-weight="700">Shared text encoder</text>
+<rect x="258" y="48" width="624" height="66" rx="9" fill="#f7fafc" stroke="#b7c6d3" stroke-width="1.35"/>
+<text x="570.0" y="74" text-anchor="middle" fill="#172939" font-family="Helvetica, Arial, sans-serif" font-size="21" font-weight="700">Raw title + job description</text>
+<text x="570.0" y="98" text-anchor="middle" fill="#47596b" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="400">≤4 windows × ≤384 tokens • title prefix, masks, raw offsets</text>
+<path d="M570 114 V130" fill="none" stroke="#64798c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<rect x="258" y="131" width="624" height="66" rx="9" fill="#eaf2fa" stroke="#b7c6d3" stroke-width="1.35"/>
+<text x="570.0" y="157" text-anchor="middle" fill="#172939" font-family="Helvetica, Arial, sans-serif" font-size="21" font-weight="700">multilingual-e5-small</text>
+<text x="570.0" y="181" text-anchor="middle" fill="#47596b" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="400">Shared window encoder • local states  B × K × L × 384</text>
+<path d="M570 197 V213" fill="none" stroke="#64798c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<rect x="258" y="214" width="624" height="88" rx="9" fill="#eaf2fa" stroke="#b7c6d3" stroke-width="1.35"/>
+<text x="570.0" y="243" text-anchor="middle" fill="#172939" font-family="Helvetica, Arial, sans-serif" font-size="21" font-weight="700">CrossChunkContextFusion</text>
+<text x="570.0" y="267" text-anchor="middle" fill="#47596b" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="400">0.5 × first token + 0.5 × masked mean per window</text>
+<text x="570.0" y="289" text-anchor="middle" fill="#47596b" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="400">6-head attention over K summaries → gated token residual</text>
+<path d="M570 302 V318" fill="none" stroke="#64798c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<rect x="258" y="319" width="624" height="88" rx="9" fill="#eaf2fa" stroke="#b7c6d3" stroke-width="1.35"/>
+<text x="570.0" y="348" text-anchor="middle" fill="#172939" font-family="Helvetica, Arial, sans-serif" font-size="21" font-weight="700">LatentZoneSalienceHead</text>
+<text x="570.0" y="372" text-anchor="middle" fill="#47596b" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="400">Token states H + 5 zone logits Z</text>
+<text x="570.0" y="394" text-anchor="middle" fill="#47596b" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="400">Noise • negated • duty • required • preferred</text>
+<path d="M570 407 V435 H287 V476" fill="none" stroke="#64798c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<path d="M570 435 H853 V476" fill="none" stroke="#64798c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<text x="24" y="459" text-anchor="start" fill="#325e83" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="700">B</text>
+<text x="58" y="459" text-anchor="start" fill="#172939" font-family="Helvetica, Arial, sans-serif" font-size="20" font-weight="700">Job role classification</text>
+<text x="591" y="459" text-anchor="start" fill="#337368" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="700">C</text>
+<text x="625" y="459" text-anchor="start" fill="#172939" font-family="Helvetica, Arial, sans-serif" font-size="20" font-weight="700">Skill span extraction</text>
+<rect x="24" y="477" width="526" height="88" rx="9" fill="#eaf2fa" stroke="#b7c6d3" stroke-width="1.35"/>
+<text x="287.0" y="506" text-anchor="middle" fill="#172939" font-family="Helvetica, Arial, sans-serif" font-size="21" font-weight="700">Salience-weighted document pooling</text>
+<text x="287.0" y="530" text-anchor="middle" fill="#47596b" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="400">Title mean + two non-title attention pools + CLS mean</text>
+<text x="287.0" y="552" text-anchor="middle" fill="#47596b" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="400">Concatenate has_title, project, normalize → z ∈ R³⁸⁴</text>
+<rect x="590" y="477" width="526" height="88" rx="9" fill="#e7f3ef" stroke="#b7c6d3" stroke-width="1.35"/>
+<text x="853.0" y="506" text-anchor="middle" fill="#172939" font-family="Helvetica, Arial, sans-serif" font-size="21" font-weight="700">Stage 1  Banded span proposal</text>
+<text x="853.0" y="530" text-anchor="middle" fill="#47596b" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="400">RoPE Q/K + BIO boundary bonus − invalid-zone penalty</text>
+<text x="853.0" y="552" text-anchor="middle" fill="#47596b" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="400">Per-window scores  B × K × L × 14</text>
+<path d="M287 565 V580" fill="none" stroke="#64798c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<path d="M853 565 V580" fill="none" stroke="#64798c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<rect x="24" y="581" width="526" height="88" rx="9" fill="#eaf2fa" stroke="#b7c6d3" stroke-width="1.35"/>
+<text x="287.0" y="610" text-anchor="middle" fill="#172939" font-family="Helvetica, Arial, sans-serif" font-size="21" font-weight="700">Cosine prototype heads</text>
+<text x="287.0" y="634" text-anchor="middle" fill="#47596b" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="400">81 L2 + 16 L1 • max over 24 OOT prototypes</text>
+<text x="287.0" y="656" text-anchor="middle" fill="#47596b" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="400">Role logits  B × 82 and B × 17</text>
+<rect x="590" y="581" width="526" height="88" rx="9" fill="#e7f3ef" stroke="#b7c6d3" stroke-width="1.35" stroke-dasharray="6 5"/>
+<text x="853.0" y="610" text-anchor="middle" fill="#172939" font-family="Helvetica, Arial, sans-serif" font-size="21" font-weight="700">Stage 2  Candidate classification</text>
+<text x="853.0" y="634" text-anchor="middle" fill="#47596b" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="400">Endpoints, span mean, ±6 tokens, width, zone features</text>
+<text x="853.0" y="656" text-anchor="middle" fill="#47596b" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="400">1,984 → 256 • 17 categories + 3 assertions</text>
+<path d="M287 669 V684" fill="none" stroke="#64798c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<path d="M853 669 V684" fill="none" stroke="#64798c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<rect x="24" y="685" width="526" height="88" rx="9" fill="#f6f9fc" stroke="#b7c6d3" stroke-width="1.35" stroke-dasharray="6 5"/>
+<text x="287.0" y="714" text-anchor="middle" fill="#172939" font-family="Helvetica, Arial, sans-serif" font-size="21" font-weight="700">Hierarchical ranking + risk–coverage gate</text>
+<text x="287.0" y="738" text-anchor="middle" fill="#47596b" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="400">Temperature-scaled L2 + parent L1 • OOT + margin</text>
+<text x="287.0" y="760" text-anchor="middle" fill="#47596b" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="400">Green  accept  /  Yellow  Gemini  /  Red  unknown</text>
+<rect x="590" y="685" width="526" height="88" rx="9" fill="#f5faf7" stroke="#b7c6d3" stroke-width="1.35" stroke-dasharray="6 5"/>
+<text x="853.0" y="714" text-anchor="middle" fill="#172939" font-family="Helvetica, Arial, sans-serif" font-size="21" font-weight="700">Raw-offset decoding and optional dictionary</text>
+<text x="853.0" y="738" text-anchor="middle" fill="#47596b" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="400">Filter, suppress overlaps, deduplicate, slice raw body</text>
+<text x="853.0" y="760" text-anchor="middle" fill="#47596b" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="400">term • category • assertion • [start, end)</text>
+<path d="M24 810 H1116" stroke="#ccd7e0" stroke-width="1.3"/>
+<text x="24" y="838" text-anchor="start" fill="#76529a" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="700">D</text>
+<text x="58" y="838" text-anchor="start" fill="#172939" font-family="Helvetica, Arial, sans-serif" font-size="20" font-weight="700">Training only</text>
+<rect x="24" y="855" width="342" height="90" rx="9" fill="#f3edf8" stroke="#b9a6ca" stroke-width="1.35"/>
+<text x="195.0" y="884" text-anchor="middle" fill="#172939" font-family="Helvetica, Arial, sans-serif" font-size="21" font-weight="700">Training supervision</text>
+<text x="195.0" y="908" text-anchor="middle" fill="#47596b" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="400">Teacher labels + silver zones</text>
+<text x="195.0" y="930" text-anchor="middle" fill="#47596b" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="400">Span alignment + PU masks</text>
+<rect x="399" y="855" width="342" height="90" rx="9" fill="#f3edf8" stroke="#b9a6ca" stroke-width="1.35"/>
+<text x="570.0" y="884" text-anchor="middle" fill="#172939" font-family="Helvetica, Arial, sans-serif" font-size="21" font-weight="700">Two task objectives</text>
+<text x="570.0" y="908" text-anchor="middle" fill="#47596b" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="400">Role, margins, OOT • skill, BIO, zones</text>
+<text x="570.0" y="930" text-anchor="middle" fill="#47596b" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="400">Lexicon replay for category labels</text>
+<rect x="774" y="855" width="342" height="90" rx="9" fill="#f3edf8" stroke="#b9a6ca" stroke-width="1.35"/>
+<text x="945.0" y="884" text-anchor="middle" fill="#172939" font-family="Helvetica, Arial, sans-serif" font-size="21" font-weight="700">Encoder-only PCGrad</text>
+<text x="945.0" y="908" text-anchor="middle" fill="#47596b" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="400">Project when gradients conflict</text>
+<text x="945.0" y="930" text-anchor="middle" fill="#47596b" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="400">AdamW + OOT prototype EMA</text>
+<path d="M366 900 H398" fill="none" stroke="#64798c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<path d="M741 900 H773" fill="none" stroke="#64798c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<rect x="24" y="984" width="21" height="15" rx="3" fill="#eaf2fa" stroke="#b7c6d3" stroke-width="1.35"/>
+<text x="54" y="998" text-anchor="start" fill="#47596b" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="400">Shared / role neural blocks</text>
+<rect x="326" y="984" width="21" height="15" rx="3" fill="#e7f3ef" stroke="#b7c6d3" stroke-width="1.35"/>
+<text x="356" y="998" text-anchor="start" fill="#47596b" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="400">Skill neural blocks</text>
+<rect x="565" y="984" width="21" height="15" rx="3" fill="#ffffff" stroke="#b7c6d3" stroke-width="1.35" stroke-dasharray="6 5"/>
+<text x="595" y="998" text-anchor="start" fill="#47596b" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="400">Outside ONNX at inference</text>
+<rect x="887" y="984" width="21" height="15" rx="3" fill="#f3edf8" stroke="#b9a6ca" stroke-width="1.35"/>
+<text x="917" y="998" text-anchor="start" fill="#47596b" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="400">Training only</text>
+<text x="24" y="1036" text-anchor="start" fill="#47596b" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="400">Input packing and raw offsets are handled by the host. OOT = out-of-taxonomy. B = batch, K = windows, L = tokens per window.</text>
+</svg>

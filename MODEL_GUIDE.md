@@ -1,6 +1,6 @@
 # XChange 本地職缺分類與技能擷取模型完整說明書
 
-這份文件用**白話文 + 具體例子**說明這個模型在做什麼、資料怎麼進來、訓練時怎麼學、以及上線後怎麼推論與幫我們省錢。
+現行 V8 的架構圖、訓練方法、INT8 評測與參考文獻收錄在 [XData V8 職類分類與技能擷取](docs/V8_MODEL_ARCHITECTURE.md)。下列第 1 至 7 節保留 V1–V6 的白話說明與歷史推論範例，第 8 節記錄 V6–V7 演進。
 
 ---
 
@@ -28,7 +28,7 @@
 
 ## 2. 資料進入模型前怎麼處理？（資料前處理）
 
-原始職缺的內文動輒 2,000～5,000 字，裡面有很多公司介紹、福利制度、聯絡方式，塞進模型會又慢又干擾判斷。因此我們先用 **文字濃縮器**（[condenser.py](file:///Users/tyllersun/Desktop/xhange/xdata-local-distill/condenser.py) / [local_unified_onnx.py](file:///Users/tyllersun/Desktop/xhange/xdata-pipelines/xdata_pipeline/cleaning/local_unified_onnx.py)）整理成固定格式：
+原始職缺的內文動輒 2,000～5,000 字，裡面有很多公司介紹、福利制度、聯絡方式，塞進模型會又慢又干擾判斷。因此我們先用 **文字濃縮器**（[condenser.py](condenser.py) / [local_unified_onnx.py](https://github.com/Xchange-Taiwan/xdata-pipelines/blob/54e9f7f5d0655f54d7a171eee0fa25215004c8dc/xdata_pipeline/cleaning/local_unified_onnx.py)）整理成固定格式：
 
 ```text
 query: [title] 資深後端工程師 [duties] 設計高併發微服務 API... [req] 精通 Python, Go, PostgreSQL...
@@ -43,7 +43,7 @@ query: [title] 資深後端工程師 [duties] 設計高併發微服務 API... [r
 
 ---
 
-## 3. 模型內部構造拆解（[model.py](file:///Users/tyllersun/Desktop/xhange/xdata-local-distill/model.py)）
+## 3. 模型內部構造拆解（[model.py](model.py)）
 
 ```mermaid
 flowchart TB
@@ -99,7 +99,7 @@ flowchart TB
    - 上線實測時，v5 對「明確職缺（綠區）」很有把握，但對**模稜兩可的黃區職缺**我們全部送給了 `gemini-decision-1`，產生了 **36,312 筆真實世界的邊界難例**。
    - 我們從中過濾出 **8,712 筆**全新不重複的高價值樣本：
      - **6,146 筆**加入訓練集、**898 筆**加入驗證集
-     - **1,668 筆**獨立保留為「黃區硬題測試集（[decisions_yellow_hard_test_v6.jsonl](file:///Users/tyllersun/Desktop/xhange/xdata-local-distill/data/decisions_yellow_hard_test_v6.jsonl)）」
+     - **1,668 筆**獨立保留為「黃區硬題測試集（`data/decisions_yellow_hard_test_v6.jsonl`）」
 
 ---
 
@@ -123,7 +123,7 @@ flowchart TB
      - v6 擴充為 **`24` 個拒答點**，先用 **Spherical `e-means`**（cosine 衰減指數移動平均分群）從真實 OOT 樣本分群初始化，並在訓練過程中**每步追蹤 EMA、每 50 步自動把「搶走太多樣本的大群」分裂去復活「沒人理的死群」**，搭配雙向 OOT 邊界損失，確保 24 個拒答點各自鎮守不同類型的體系外職缺。
 
 ### C. 訓練硬體與遠端加速（Colab T4）
-- 本機 Mac 跑訓練需時較長；透過 [submit_colab_train.py](file:///Users/tyllersun/Desktop/xhange/xdata-local-distill/submit_colab_train.py) 可直接免付費、免 SSH 透過官方 `colab` CLI 借用 **Google Colab Tesla T4 GPU**：
+- 本機 Mac 跑訓練需時較長；透過 [submit_colab_train.py](submit_colab_train.py) 可直接免付費、免 SSH 透過官方 `colab` CLI 借用 **Google Colab Tesla T4 GPU**：
   1. 自動排除不會動的詞向量表（`word_embeddings.weight`，省掉 384 MB 傳輸），只打包 ~121 MB 程式碼與訓練資料分塊上傳。
   2. 遠端用 CUDA FP16 跑完訓練、匯出 INT8 ONNX、做完測試集評測。
   3. 下載輕量權重回本機自動合併重組，並關閉 Colab VM。
@@ -132,7 +132,7 @@ flowchart TB
 
 ## 6. 模型怎麼轉成上線用的小檔案？（匯出與量化）
 
-PyTorch 訓練出來的模型（`.pt`）約 **476 MB**，直接放進線上容器太重也太慢。執行 [export_onnx.py](file:///Users/tyllersun/Desktop/xhange/xdata-local-distill/export_onnx.py) / [export_onnx_v6.py](file:///Users/tyllersun/Desktop/xhange/xdata-local-distill/export_onnx_v6.py) 後會轉成 **4 個小檔案（合計 ~133 MB）**：
+PyTorch 訓練出來的模型（`.pt`）約 **476 MB**，直接放進線上容器太重也太慢。執行 [export_onnx.py](export_onnx.py) / [export_onnx_v6.py](export_onnx_v6.py) 後會轉成 **4 個小檔案（合計 ~133 MB）**：
 
 1. **`xdata_unified_v5_int8.onnx`（~114.6 MB）**：
    - 把最大的詞嵌入表壓縮成 `int8` 整數 + `float16` 縮放係數（從 ~384 MB 縮成 ~97 MB）。
@@ -145,7 +145,7 @@ PyTorch 訓練出來的模型（`.pt`）約 **476 MB**，直接放進線上容�
 
 ## 7. 上線時如何 Inference？（保守三色串聯架構）
 
-在生產環境（[local_unified_onnx.py](file:///Users/tyllersun/Desktop/xhange/xdata-pipelines/xdata_pipeline/cleaning/local_unified_onnx.py) & [worker.py](file:///Users/tyllersun/Desktop/xhange/xdata-pipelines/xdata_pipeline/cleaning/worker.py)），我們採用 **方案 A（保守高精度串聯）**——**本地模型只做「有十足把握」或「確定不在體系內」的題目，只要有絲毫猶豫就交給 `gemini-decision-1`**：
+在生產環境（[local_unified_onnx.py](https://github.com/Xchange-Taiwan/xdata-pipelines/blob/54e9f7f5d0655f54d7a171eee0fa25215004c8dc/xdata_pipeline/cleaning/local_unified_onnx.py) & [worker.py](https://github.com/Xchange-Taiwan/xdata-pipelines/blob/54e9f7f5d0655f54d7a171eee0fa25215004c8dc/xdata_pipeline/cleaning/worker.py)），我們採用 **方案 A（保守高精度串聯）**——**本地模型只做「有十足把握」或「確定不在體系內」的題目，只要有絲毫猶豫就交給 `gemini-decision-1`**：
 
 ```mermaid
 flowchart LR
@@ -170,16 +170,16 @@ flowchart LR
 ```python
 from xdata_pipeline.cleaning.local_unified_onnx import UnifiedOnnxCascade
 
-cascade = UnifiedOnnxCascade('/Users/tyllersun/Desktop/xhange/xdata-local-distill/onnx_bundle_v5')
+cascade = UnifiedOnnxCascade('./onnx_bundle_v5')
 print(cascade.predict_role_cascade('資深後端工程師', '負責設計 Go 與 Python 微服務 API，熟悉 PostgreSQL 與 Docker'))
 ```
 回傳結果會包含：`route`（走了綠區 `local_accept`、紅區 `local_abstain_unknown` 還是黃區 `fallback_gemini`）、`role_id`、`confidence` 與 `oot_prob`。
 
 ---
 
-## 8. v6 / v7 完整實測成果與 v8 全面升級（已於 Apple Silicon M2 Pro MPS 完成訓練與匯出）
+## 8. V6 到 V7 的實測演進
 
-### A. v6 → v7 實測演進（[metrics_report_v6_onnx.json](file:///Users/tyllersun/Desktop/xhange/xdata-local-distill/checkpoints/metrics_report_v6_onnx.json)、[metrics_report_v7_onnx.json](file:///Users/tyllersun/Desktop/xhange/xdata-local-distill/checkpoints/metrics_report_v7_onnx.json)）
+### A. v6 → v7 實測演進（[metrics_report_v6_onnx.json](checkpoints/metrics_report_v6_onnx.json)、[metrics_report_v7_onnx.json](checkpoints/metrics_report_v7_onnx.json)）
 - **`v7` 解決的三大瓶頸**：以零 Regex 原文多視窗（`4 × 384 = 1,536` tokens）＋ `CrossChunkContextFusion` ＋ `LatentZoneSalienceHead` ＋ `BandedSpanHeadV7` 取代手寫濃縮規則，並加入 Apple Silicon MPS 原生 FP32 長度分桶與微批次梯度累積（單步 `~2.3s/it`、記憶體 `< 4.5 GB`）。
 - **關鍵躍升（`115.26 MB` INT8 ONNX）**：
   - 黃區長文本（`>256 tokens`）Top-1 準確率：**`79.14%`（v6）→ `84.11%`（v7，+4.97 pp）**，幾乎抹平與短文本（`84.83%`）的落差。
@@ -188,29 +188,10 @@ print(cascade.predict_role_cascade('資深後端工程師', '負責設計 Go 與
 
 ---
 
-## 9. v8 最終版架構、資料治理、偏誤修正與 Risk-Coverage 最佳化
+## 9. V8 模型與評測
 
-詳見完整報告：[metrics_report_v8_onnx.json](file:///Users/tyllersun/Desktop/xhange/xdata-local-distill/checkpoints/metrics_report_v8_onnx.json)（模型大小 `115.27 MB` INT8 ONNX，已上傳至 `gs://xdata-pipeline-control-x-data-510511/cleaning/models/xdata-unified-v8/`）。
+V8 延續 V7 的多視窗主幹，升級為 `job-role-v4` 的 16 個 L1、81 個 L2 與 17 類技能。完整張量流、弱監督、PCGrad、校準、評測分母和參考文獻見 [V8 技術文件](docs/V8_MODEL_ARCHITECTURE.md)。
 
-### A. 四大結構性問題全面處理
-1. **職類體系升級 `job-role-v4`（`12 L1 / 63 L2 → 16 L1 / 81 L2`）**：
-   - 針對過去超過 `95%` 的 `full_description unknown` 實為「類別缺口」而非「資訊不足」，補齊 18 個高頻職類（營造土木／室內設計／水電空調／工安環安衛／汽修、保全／清潔房務／司機／物業管理、攝影剪輯／文字編輯翻譯／直播創作者、美容美髮／健身救生／獸醫寵物、金融房仲／專利智財／社工教保），並於 BigQuery `job_role_classifications.sql` 區分 **`資訊不足`**（非完整內文）與 **`其他非目標職類`**（完整內文但屬體系外）。
-2. **技能 Schema 升級為 `17` 類並清洗偏誤**：
-   - 拆開混裝的 `language` → **`programming_language`** ＋ **`natural_language`**，新增 **`construction_mep`**、**`finance_legal`**、**`healthcare_clinical`**。
-   - 用 Gemini（僅花費 `\$0.0655` USD）清洗 `4,748` 個標準詞與 `207` 個多類漂移詞，將字典 `other` 黑洞從 **`28.1%` 壓縮至 `1.4%`**；並補標 `1,906` 篇全新台灣 104 中文職缺（`19,807` 筆逐字技能，花費 `\$2.22` USD），將中文／混合技能佔比從 `21.2%` 拉升至 **`34.5%`**。
-3. **防 Data Leakage（零跨公司外洩）＋ PCGrad 多任務梯度衝突修正**：
-   - 以 SimHash 近重複去重搭配**嚴格公司名稱分群切分**（`train ∩ test = 0`），並於 `train_v8.py` 實測約 `48%` 訓練步存在 Role vs Skill 梯度衝突，透過 PCGrad 動態投影化解。
-4. **Risk-Coverage 最佳化與全維度偏誤稽核**：
-   - 在 Unseen-Company 驗證集上以有界錯誤風險最大化覆蓋率，於完全未見過公司的測試集（`n = 1,773`）達成：
-     - **整體 L1 / L2**：**`95.09%`** / **`92.29%`**（Macro F1 **`91.66%`**）
-     - **18 個全新職類 L2**：**`92.27%`**（與舊 63 類 `92.29%` 持平）
-     - **長文本多視窗 L2**：**`93.46%`**（高於短文本 `91.71%`）
-     - **Risk-Coverage 操作點**：自主覆蓋率 **`62.89%`**、錯誤風險 **`2.42%`**、**綠區精準率 `98.01%`**、誤拒識僅 **`1 / 1,712`（`0.06%`）**
-     - **零幻覺 & 否定句洩漏**：`1,530` 篇未見公司測試集、`6,279` 筆技能中均為 **`0` 筆（`0.0%`）**
-
-### B. 本機一鍵執行 V8 訓練、匯出與 GCS 回補指令
-```bash
-export PYTHONPATH=/Users/tyllersun/Desktop/xhange/xdata-pipelines:/Users/tyllersun/Desktop/xhange/xdata-local-distill
-python3 -u train_v8.py && python3 -u export_onnx_v8.py
-python3 -u backfill_v8_roles_to_gcs.py --max-total-usd 9.50 --max-yellow-usd 3.50 --max-yellow-scopes 40000
-```
+- [完整模型架構圖](docs/v8-architecture.svg)
+- [INT8 評測 JSON](checkpoints/metrics_report_v8_onnx.json)
+- [校準與門檻 JSON](checkpoints/calibration_v8.json)
