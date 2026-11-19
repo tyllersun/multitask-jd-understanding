@@ -25,14 +25,17 @@ LOCAL_PY_FILES = [
     'model.py',
     'model_v7.py',
     'model_v8.py',
+    'model_v9.py',
     'qat_quantize.py',
     'raw_chunker.py',
+    'raw_chunker_v9.py',
     'role_calibration.py',
     'train_mac.py',
     'train_v6.py',
     'train_v7.py',
     'train_v8.py',
     'v8_taxonomy_v4.py',
+    'benchmark_study/run_kaggle_ablation_suite.py',
 ]
 
 DATA_FILES = [
