@@ -36,7 +36,9 @@ from v8_taxonomy_v4 import (
 
 SKILL_CANON_PATH = DATA_DIR / 'v8_skill_canonical_map.json'
 ZH_104_SKILLS_PATH = DATA_DIR / 'v8_chinese_104_skills.jsonl'
+V81_SKILLS_PATH = DATA_DIR / 'v81_skills_expanded.jsonl'
 V4_ROLES_CURATED_PATH = DATA_DIR / 'v8_new_roles_curated.jsonl'
+V81_ROLES_PATH = DATA_DIR / 'v81_roles_expanded.jsonl'
 SKILL_ALIASES_CSV = PIPELINES_ROOT / 'dbt/seeds/skill_aliases.csv'
 
 ROLES_V8_PATH = DATA_DIR / 'roles_v8.jsonl'
@@ -231,17 +233,18 @@ def build_v8_lexicon(canon_map: dict[str, str]) -> dict:
 
 
 def build_v8_bodies(canon_map: dict[str, str]):
-    print('\n[BuildBodiesV8] Merging bodies_stratified + v8_chinese_104_skills with canonical 17-class map & company-group split...', flush=True)
+    print('\n[BuildBodiesV8] Merging bodies_stratified + v8_chinese_104_skills + v81_skills_expanded with canonical 17-class map & company-group split...', flush=True)
     base_rows = load_jsonl(DATA_DIR / 'bodies_stratified.jsonl')
     aug_rows = load_jsonl(ZH_104_SKILLS_PATH) if ZH_104_SKILLS_PATH.exists() else []
-    print(f'  Loaded base_bodies={len(base_rows)}, aug_zh104={len(aug_rows)}', flush=True)
+    v81_rows = load_jsonl(V81_SKILLS_PATH) if V81_SKILLS_PATH.exists() else []
+    print(f'  Loaded base_bodies={len(base_rows)}, aug_zh104={len(aug_rows)}, v81_expanded={len(v81_rows)}', flush=True)
 
     # Preserve existing lockbox test body hashes? NO — let's build a clean company-grouped split AND tag original lockbox test hashes
     orig_test_hashes = {r['body_hash'] for r in base_rows if r.get('split') == 'test' and r.get('body_hash')}
 
     merged_raw = []
     seen_bh = set()
-    for r in base_rows + aug_rows:
+    for r in base_rows + aug_rows + v81_rows:
         bh = r.get('body_hash') or hashlib.sha256((r.get('body') or '').encode()).hexdigest()
         if bh in seen_bh:
             continue
@@ -317,7 +320,8 @@ def build_v8_roles():
 
     base_v6 = load_jsonl(DATA_DIR / 'roles_stratified_v6.jsonl')
     curated_v4 = load_jsonl(V4_ROLES_CURATED_PATH) if V4_ROLES_CURATED_PATH.exists() else []
-    print(f'  Loaded base_roles_v6={len(base_v6)}, curated_v4={len(curated_v4)}', flush=True)
+    expanded_v81 = load_jsonl(V81_ROLES_PATH) if V81_ROLES_PATH.exists() else []
+    print(f'  Loaded base_roles_v6={len(base_v6)}, curated_v4={len(curated_v4)}, expanded_v81={len(expanded_v81)}', flush=True)
 
     # Upgrade any old v6 'unknown' rows that now unambiguously match one of the 18 new job-role-v4 title rules!
     upgraded_old_oot = 0
@@ -325,8 +329,8 @@ def build_v8_roles():
     combined: list[dict] = []
     seen_jids: set[str] = set()
 
-    # Curated v4 rows take precedence (labeled directly against job-role-v4)
-    for r in curated_v4:
+    # Curated v4 & v8.1 expanded rows take precedence (labeled directly against job-role-v4)
+    for r in curated_v4 + expanded_v81:
         jid = str(r.get('job_id') or '')
         if jid and jid in seen_jids:
             continue
@@ -348,8 +352,13 @@ def build_v8_roles():
             'is_synthetic': bool(r.get('is_synthetic', False)),
         })
 
-    base_v3 = json.loads((PIPELINES_ROOT / 'config/job-role-taxonomy.json').read_text(encoding='utf-8'))
-    v3_roles = {rid for f in base_v3['families'].values() for rid in f['roles']}
+    v3_csv = DATA_DIR / 'job_role_taxonomy_v3.csv'
+    if v3_csv.exists():
+        with v3_csv.open(encoding='utf-8') as f:
+            v3_roles = {row['role_id'].strip() for row in csv.DictReader(f) if row.get('role_id')}
+    else:
+        base_v3 = json.loads((PIPELINES_ROOT / 'config/job-role-taxonomy.json').read_text(encoding='utf-8'))
+        v3_roles = {rid for f in base_v3['families'].values() for rid in f['roles']}
     new_v4_roles = set(v4_idx.families.keys()) - v3_roles
 
     orig_tax_fn = role_classification.taxonomy

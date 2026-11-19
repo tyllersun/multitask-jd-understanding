@@ -515,6 +515,9 @@ def main():
 
     tok_dir = CKPT_DIR / 'tokenizer'
     tokenizer = AutoTokenizer.from_pretrained(str(tok_dir) if tok_dir.exists() else BACKBONE, use_fast=True)
+    if not (tok_dir / 'tokenizer.json').exists():
+        tok_dir.mkdir(parents=True, exist_ok=True)
+        tokenizer.save_pretrained(str(tok_dir))
     pad_id = int(tokenizer.pad_token_id or 1)
 
     ckpt_path = CKPT_DIR / 'xdata_unified_fp32_v8.pt'
@@ -540,6 +543,10 @@ def main():
     d_ht = torch.tensor([1.0, 0.0], dtype=torch.float32)
 
     print(f'[ExportONNX-v8] Exporting {ckpt_path.name} -> {fp32_onnx.name}...', flush=True)
+    import inspect
+    export_kwargs = {}
+    if 'dynamo' in inspect.signature(torch.onnx.export).parameters:
+        export_kwargs['dynamo'] = False
     torch.onnx.export(
         wrapper,
         (d_ids, d_attn, d_it, d_ib, d_cm, d_ht),
@@ -562,7 +569,7 @@ def main():
         },
         opset_version=17,
         do_constant_folding=True,
-        dynamo=False,
+        **export_kwargs,
     )
 
     names = ('input_ids', 'attention_mask', 'is_title_mask', 'is_body_mask', 'chunk_mask', 'has_title')
@@ -571,10 +578,10 @@ def main():
     p_attn = torch.ones((3, 2, 29), dtype=torch.long)
     p_attn[1, 0, 18:] = 0
     p_attn[2, 1, 12:] = 0
-    p_it = torch.zeros((3, 2, 29), dtype=torch.float32); p_it[:, :, 1:6] = 1.0
-    p_ib = torch.zeros((3, 2, 29), dtype=torch.float32); p_ib[:, :, 6:18] = 1.0
-    p_ib = p_ib * p_attn.float()
-    p_cm = torch.tensor([[1.0, 1.0], [1.0, 0.0], [1.0, 1.0]], dtype=torch.float32)
+    p_it = torch.zeros((3, 2, 29), dtype=torch.long); p_it[:, :, 1:6] = 1
+    p_ib = torch.zeros((3, 2, 29), dtype=torch.long); p_ib[:, :, 6:18] = 1
+    p_ib = p_ib * p_attn
+    p_cm = torch.tensor([[1, 1], [1, 0], [1, 1]], dtype=torch.long)
     p_ht = torch.tensor([1.0, 1.0, 0.0], dtype=torch.float32)
     parity_example = (p_ids, p_attn, p_it, p_ib, p_cm, p_ht)
     inputs = {name: value.numpy() for name, value in zip(names, parity_example)}

@@ -1,0 +1,19 @@
+{
+  "id": "sunlitung/xdata-v8-1-train-and-export",
+  "title": "XData V8.1 Train and Export",
+  "code_file": "run_v81_kaggle.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "keywords": [],
+  "dataset_sources": [
+    "sunlitung/xdata-v81-training-bundle"
+  ],
+  "kernel_sources": [],
+  "competition_sources": [],
+  "model_sources": [],
+  "machine_shape": "NvidiaTeslaT4"
+}
