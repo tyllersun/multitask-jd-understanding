@@ -1,0 +1,45 @@
+{
+  "dataset_name": "XData High-ROI Human-Annotation Training Queue v1",
+  "total_jds": 2000,
+  "unique_companies": 1927,
+  "max_jds_per_company": 2,
+  "zero_leakage_verified": {
+    "company_overlap_with_val_test_and_golden_v1": 0,
+    "job_id_overlap_with_all_existing_sets": 0,
+    "simhash_5band_near_duplicates": 0
+  },
+  "by_priority_tier": {
+    "P0_Critical": 850,
+    "P1_High": 650,
+    "P2_Medium": 500
+  },
+  "by_target_bucket": {
+    "T1_cjk_weak_domains": 550,
+    "T2_oot_and_border": 300,
+    "T4_tail_and_new18": 300,
+    "T3_hard_confusion": 350,
+    "T6_negation_assert": 250,
+    "T5_ultra_long_jds": 250
+  },
+  "by_weak_domain_in_T1": {
+    "finance_legal": 137,
+    "business": 138,
+    "healthcare_clinical": 137,
+    "construction_mep": 138
+  },
+  "by_source": {
+    "104": 1373,
+    "cake": 224,
+    "linkedin": 305,
+    "taiwanjobs": 60,
+    "yourator": 38
+  },
+  "length_stats_chars": {
+    "p50": 379,
+    "p90": 4101,
+    "ge_1800_count": 509,
+    "max": 20065
+  },
+  "bq_snapshot_table": "x-data-510511.x_core_jobs_dev.jobs_current__r20261119_063332_dedcec2b",
+  "sha256_master_jsonl": "800fc764595a3dce3d7f1354d0c71253e4915472f59102d0476d8d3fd941f877"
+}

@@ -1,0 +1,591 @@
+{
+  "xdata_v81_fp32": {
+    "baseline_uniform_m045": {
+      "overall_strict": {
+        "p": 0.5383,
+        "r": 0.4368,
+        "f1": 0.4822
+      },
+      "overall_relaxed_iou50": {
+        "p": 0.6361,
+        "r": 0.5185,
+        "f1": 0.5713
+      },
+      "ascii_strict": {
+        "p": 0.625,
+        "r": 0.7048,
+        "f1": 0.6625
+      },
+      "cjk_strict": {
+        "p": 0.4509,
+        "r": 0.2852,
+        "f1": 0.3494
+      },
+      "ascii_relaxed_iou50": {
+        "p": 0.7056,
+        "r": 0.7833,
+        "f1": 0.7424
+      },
+      "cjk_relaxed_iou50": {
+        "p": 0.5688,
+        "r": 0.3687,
+        "f1": 0.4474
+      }
+    },
+    "val_tuned_script_aware_cfg": {
+      "thr_ascii": -0.25,
+      "thr_cjk": -0.7,
+      "max_inv_ascii": 0.45,
+      "max_inv_cjk": 0.45,
+      "val_overall_strict_f1": 0.5453
+    },
+    "optimized_script_aware_test": {
+      "overall_strict": {
+        "p": 0.5207,
+        "r": 0.4581,
+        "f1": 0.4874
+      },
+      "overall_relaxed_iou50": {
+        "p": 0.6164,
+        "r": 0.5436,
+        "f1": 0.5777
+      },
+      "ascii_strict": {
+        "p": 0.6472,
+        "r": 0.6889,
+        "f1": 0.6674
+      },
+      "cjk_strict": {
+        "p": 0.4224,
+        "r": 0.3276,
+        "f1": 0.369
+      },
+      "ascii_relaxed_iou50": {
+        "p": 0.7242,
+        "r": 0.7614,
+        "f1": 0.7423
+      },
+      "cjk_relaxed_iou50": {
+        "p": 0.5348,
+        "r": 0.4205,
+        "f1": 0.4708
+      }
+    },
+    "failure_taxonomy": {
+      "buckets": {
+        "ascii": {
+          "total_gold": 5159,
+          "total_missed": 1523,
+          "counts": {
+            "miss_boundary_overlap_iou50": 405,
+            "hit_exact": 3636,
+            "miss_sub_threshold_m15_to_thr": 557,
+            "miss_deep_below_m15": 497,
+            "miss_outside_windows_or_unaligned": 62,
+            "miss_exceeds_max_width_12tok": 2
+          },
+          "pct_of_missed": {
+            "miss_boundary_overlap_iou50": 0.2659,
+            "miss_sub_threshold_m15_to_thr": 0.3657,
+            "miss_deep_below_m15": 0.3263,
+            "miss_outside_windows_or_unaligned": 0.0407,
+            "miss_exceeds_max_width_12tok": 0.0013
+          }
+        },
+        "cjk": {
+          "total_gold": 9121,
+          "total_missed": 6520,
+          "counts": {
+            "miss_boundary_overlap_iou50": 762,
+            "miss_deep_below_m15": 3698,
+            "miss_sub_threshold_m15_to_thr": 2019,
+            "hit_exact": 2601,
+            "miss_outside_windows_or_unaligned": 28,
+            "miss_exceeds_max_width_12tok": 13
+          },
+          "pct_of_missed": {
+            "miss_boundary_overlap_iou50": 0.1169,
+            "miss_deep_below_m15": 0.5672,
+            "miss_sub_threshold_m15_to_thr": 0.3097,
+            "miss_outside_windows_or_unaligned": 0.0043,
+            "miss_exceeds_max_width_12tok": 0.002
+          }
+        }
+      },
+      "by_train_frequency": {
+        "ascii": {
+          "zero_shot_0": {
+            "support": 871,
+            "recall": 0.3318
+          },
+          "rare_1_2": {
+            "support": 466,
+            "recall": 0.4979
+          },
+          "mid_3_9": {
+            "support": 564,
+            "recall": 0.5833
+          },
+          "head_10p": {
+            "support": 3258,
+            "recall": 0.8551
+          }
+        },
+        "cjk": {
+          "zero_shot_0": {
+            "support": 3598,
+            "recall": 0.1278
+          },
+          "rare_1_2": {
+            "support": 1169,
+            "recall": 0.2284
+          },
+          "mid_3_9": {
+            "support": 1238,
+            "recall": 0.2738
+          },
+          "head_10p": {
+            "support": 3116,
+            "recall": 0.4926
+          }
+        }
+      },
+      "sample_cjk_misses": [
+        {
+          "type": "boundary_overlap",
+          "gold": "Facebook 廣告",
+          "pred": "facebook",
+          "cat": "business",
+          "train_freq": 1
+        },
+        {
+          "type": "boundary_overlap",
+          "gold": "Google 廣告(Google Ads)",
+          "pred": "google search console",
+          "cat": "business",
+          "train_freq": 0
+        },
+        {
+          "type": "boundary_overlap",
+          "gold": "網站UIUX優化",
+          "pred": "uiux",
+          "cat": "design",
+          "train_freq": 0
+        },
+        {
+          "type": "boundary_overlap",
+          "gold": "języka angielskiego",
+          "pred": "angielskiego",
+          "cat": "natural_language",
+          "train_freq": 0
+        },
+        {
+          "type": "boundary_overlap",
+          "gold": "溝通協調",
+          "pred": "溝通協調能力",
+          "cat": "soft_skill",
+          "train_freq": 740
+        },
+        {
+          "type": "boundary_overlap",
+          "gold": "團隊合作",
+          "pred": "團隊合作精神",
+          "cat": "soft_skill",
+          "train_freq": 1162
+        },
+        {
+          "type": "boundary_overlap",
+          "gold": "溝通",
+          "pred": "溝通能力",
+          "cat": "soft_skill",
+          "train_freq": 462
+        },
+        {
+          "type": "boundary_overlap",
+          "gold": "文字溝通",
+          "pred": "溝通",
+          "cat": "soft_skill",
+          "train_freq": 1
+        },
+        {
+          "type": "boundary_overlap",
+          "gold": "協調",
+          "pred": "協調能力",
+          "cat": "soft_skill",
+          "train_freq": 61
+        },
+        {
+          "type": "boundary_overlap",
+          "gold": "微软文档",
+          "pred": "微软",
+          "cat": "office",
+          "train_freq": 0
+        },
+        {
+          "type": "boundary_overlap",
+          "gold": "跨部門溝通協調",
+          "pred": "溝通協調",
+          "cat": "soft_skill",
+          "train_freq": 126
+        },
+        {
+          "type": "width_gt_12",
+          "gold": "ADVANTEST V4400/V5400/V6000/T5830 系列",
+          "tok_w": 20,
+          "cat": "hardware",
+          "train_freq": 0
+        },
+        {
+          "type": "boundary_overlap",
+          "gold": "C語言",
+          "pred": "c語言開發",
+          "cat": "programming_language",
+          "train_freq": 16
+        },
+        {
+          "type": "boundary_overlap",
+          "gold": "硬體驅動程式",
+          "pred": "硬體驅動程式開發",
+          "cat": "hardware",
+          "train_freq": 0
+        },
+        {
+          "type": "boundary_overlap",
+          "gold": "ISO 14067 產品碳足跡",
+          "pred": "iso 14067",
+          "cat": "other",
+          "train_freq": 0
+        },
+        {
+          "type": "boundary_overlap",
+          "gold": "中英文能力",
+          "pred": "中英文",
+          "cat": "natural_language",
+          "train_freq": 0
+        },
+        {
+          "type": "boundary_overlap",
+          "gold": "善溝通協調",
+          "pred": "溝通協調",
+          "cat": "soft_skill",
+          "train_freq": 3
+        },
+        {
+          "type": "boundary_overlap",
+          "gold": "數控機床設定",
+          "pred": "數控機床",
+          "cat": "hardware",
+          "train_freq": 0
+        },
+        {
+          "type": "boundary_overlap",
+          "gold": "新聞寫作",
+          "pred": "新聞寫作能力",
+          "cat": "business",
+          "train_freq": 0
+        },
+        {
+          "type": "boundary_overlap",
+          "gold": "監督成本管理項目",
+          "pred": "成本管理",
+          "cat": "business",
+          "train_freq": 0
+        }
+      ]
+    }
+  },
+  "xdata_v9_fp32": {
+    "baseline_uniform_m045": {
+      "overall_strict": {
+        "p": 0.5297,
+        "r": 0.4335,
+        "f1": 0.4768
+      },
+      "overall_relaxed_iou50": {
+        "p": 0.627,
+        "r": 0.5144,
+        "f1": 0.5651
+      },
+      "ascii_strict": {
+        "p": 0.6112,
+        "r": 0.7172,
+        "f1": 0.6599
+      },
+      "cjk_strict": {
+        "p": 0.4422,
+        "r": 0.2731,
+        "f1": 0.3377
+      },
+      "ascii_relaxed_iou50": {
+        "p": 0.6892,
+        "r": 0.7938,
+        "f1": 0.7378
+      },
+      "cjk_relaxed_iou50": {
+        "p": 0.563,
+        "r": 0.3563,
+        "f1": 0.4364
+      }
+    },
+    "val_tuned_script_aware_cfg": {
+      "thr_ascii": -0.25,
+      "thr_cjk": -0.45,
+      "max_inv_ascii": 0.45,
+      "max_inv_cjk": 0.45,
+      "val_overall_strict_f1": 0.5644
+    },
+    "optimized_script_aware_test": {
+      "overall_strict": {
+        "p": 0.5374,
+        "r": 0.4289,
+        "f1": 0.477
+      },
+      "overall_relaxed_iou50": {
+        "p": 0.6341,
+        "r": 0.5088,
+        "f1": 0.5646
+      },
+      "ascii_strict": {
+        "p": 0.6306,
+        "r": 0.704,
+        "f1": 0.6653
+      },
+      "cjk_strict": {
+        "p": 0.4422,
+        "r": 0.2732,
+        "f1": 0.3378
+      },
+      "ascii_relaxed_iou50": {
+        "p": 0.7065,
+        "r": 0.7788,
+        "f1": 0.7409
+      },
+      "cjk_relaxed_iou50": {
+        "p": 0.5627,
+        "r": 0.356,
+        "f1": 0.4361
+      }
+    },
+    "failure_taxonomy": {
+      "buckets": {
+        "ascii": {
+          "total_gold": 5159,
+          "total_missed": 1459,
+          "counts": {
+            "miss_boundary_overlap_iou50": 395,
+            "hit_exact": 3700,
+            "miss_sub_threshold_m15_to_thr": 602,
+            "miss_deep_below_m15": 460,
+            "miss_exceeds_max_width_12tok": 2
+          },
+          "pct_of_missed": {
+            "miss_boundary_overlap_iou50": 0.2707,
+            "miss_sub_threshold_m15_to_thr": 0.4126,
+            "miss_deep_below_m15": 0.3153,
+            "miss_exceeds_max_width_12tok": 0.0014
+          }
+        },
+        "cjk": {
+          "total_gold": 9121,
+          "total_missed": 6630,
+          "counts": {
+            "miss_boundary_overlap_iou50": 759,
+            "miss_deep_below_m15": 3829,
+            "miss_sub_threshold_m15_to_thr": 2028,
+            "hit_exact": 2491,
+            "miss_exceeds_max_width_12tok": 13,
+            "miss_outside_windows_or_unaligned": 1
+          },
+          "pct_of_missed": {
+            "miss_boundary_overlap_iou50": 0.1145,
+            "miss_deep_below_m15": 0.5775,
+            "miss_sub_threshold_m15_to_thr": 0.3059,
+            "miss_exceeds_max_width_12tok": 0.002,
+            "miss_outside_windows_or_unaligned": 0.0002
+          }
+        }
+      },
+      "by_train_frequency": {
+        "ascii": {
+          "zero_shot_0": {
+            "support": 871,
+            "recall": 0.349
+          },
+          "rare_1_2": {
+            "support": 466,
+            "recall": 0.4936
+          },
+          "mid_3_9": {
+            "support": 564,
+            "recall": 0.5869
+          },
+          "head_10p": {
+            "support": 3258,
+            "recall": 0.8702
+          }
+        },
+        "cjk": {
+          "zero_shot_0": {
+            "support": 3598,
+            "recall": 0.1223
+          },
+          "rare_1_2": {
+            "support": 1169,
+            "recall": 0.219
+          },
+          "mid_3_9": {
+            "support": 1238,
+            "recall": 0.2464
+          },
+          "head_10p": {
+            "support": 3116,
+            "recall": 0.4782
+          }
+        }
+      },
+      "sample_cjk_misses": [
+        {
+          "type": "boundary_overlap",
+          "gold": "Facebook 廣告",
+          "pred": "facebook",
+          "cat": "business",
+          "train_freq": 1
+        },
+        {
+          "type": "boundary_overlap",
+          "gold": "Google 廣告(Google Ads)",
+          "pred": "google search console",
+          "cat": "business",
+          "train_freq": 0
+        },
+        {
+          "type": "boundary_overlap",
+          "gold": "網站UIUX優化",
+          "pred": "uiux",
+          "cat": "design",
+          "train_freq": 0
+        },
+        {
+          "type": "boundary_overlap",
+          "gold": "跨部門溝通協調",
+          "pred": "溝通協調",
+          "cat": "soft_skill",
+          "train_freq": 126
+        },
+        {
+          "type": "boundary_overlap",
+          "gold": "języka angielskiego",
+          "pred": "angielskiego",
+          "cat": "natural_language",
+          "train_freq": 0
+        },
+        {
+          "type": "boundary_overlap",
+          "gold": "溝通協調",
+          "pred": "溝通協調能力",
+          "cat": "soft_skill",
+          "train_freq": 740
+        },
+        {
+          "type": "boundary_overlap",
+          "gold": "溝通能力",
+          "pred": "團隊溝通能力",
+          "cat": "soft_skill",
+          "train_freq": 801
+        },
+        {
+          "type": "boundary_overlap",
+          "gold": "溝通",
+          "pred": "溝通能力",
+          "cat": "soft_skill",
+          "train_freq": 462
+        },
+        {
+          "type": "boundary_overlap",
+          "gold": "文字溝通",
+          "pred": "溝通",
+          "cat": "soft_skill",
+          "train_freq": 1
+        },
+        {
+          "type": "boundary_overlap",
+          "gold": "協調",
+          "pred": "協調能力",
+          "cat": "soft_skill",
+          "train_freq": 61
+        },
+        {
+          "type": "boundary_overlap",
+          "gold": "微软文档",
+          "pred": "微软",
+          "cat": "office",
+          "train_freq": 0
+        },
+        {
+          "type": "boundary_overlap",
+          "gold": "跨部門溝通協調",
+          "pred": "溝通協調",
+          "cat": "soft_skill",
+          "train_freq": 126
+        },
+        {
+          "type": "width_gt_12",
+          "gold": "ADVANTEST V4400/V5400/V6000/T5830 系列",
+          "tok_w": 20,
+          "cat": "hardware",
+          "train_freq": 0
+        },
+        {
+          "type": "boundary_overlap",
+          "gold": "硬體驅動程式",
+          "pred": "硬體驅動程式開發",
+          "cat": "hardware",
+          "train_freq": 0
+        },
+        {
+          "type": "boundary_overlap",
+          "gold": "ISO 14067 產品碳足跡",
+          "pred": "iso 14067",
+          "cat": "other",
+          "train_freq": 0
+        },
+        {
+          "type": "boundary_overlap",
+          "gold": "中英文能力",
+          "pred": "中英文",
+          "cat": "natural_language",
+          "train_freq": 0
+        },
+        {
+          "type": "boundary_overlap",
+          "gold": "善溝通協調",
+          "pred": "溝通協調",
+          "cat": "soft_skill",
+          "train_freq": 3
+        },
+        {
+          "type": "boundary_overlap",
+          "gold": "ISO-9001品質系統證照管理",
+          "pred": "iso-9001",
+          "cat": "business",
+          "train_freq": 0
+        },
+        {
+          "type": "boundary_overlap",
+          "gold": "基本線路圖閱讀",
+          "pred": "線路圖閱讀",
+          "cat": "other",
+          "train_freq": 0
+        },
+        {
+          "type": "boundary_overlap",
+          "gold": "建立數據資料庫",
+          "pred": "數據資料庫",
+          "cat": "database",
+          "train_freq": 0
+        }
+      ]
+    }
+  },
+  "elapsed_sec": 1269.0
+}

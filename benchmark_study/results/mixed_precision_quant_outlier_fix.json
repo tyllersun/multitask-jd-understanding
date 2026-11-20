@@ -1,0 +1,251 @@
+{
+  "node_counts": {
+    "all_mm": 114,
+    "head_nodes": 18,
+    "ffn_out_nodes": 12,
+    "attn_dyn_mm": 24
+  },
+  "fp32_ref": {
+    "variant": "fp32_ref",
+    "onnx_mb": 180.0,
+    "latency": {
+      "cpu_4t_p50_ms": 23.46,
+      "cpu_4t_mean_ms": 39.24,
+      "cpu_4t_p95_ms": 144.75,
+      "n": 60
+    },
+    "logit_drift_vs_fp32": {
+      "l2_max_abs_delta": 0.0,
+      "l1_max_abs_delta": 0.0,
+      "l2_mean_abs_delta": 0.0
+    },
+    "role_test": {
+      "l1_acc": 0.9269,
+      "l2_acc": 0.8899,
+      "l2_macro_f1": 0.8875,
+      "tree_consistency": 1.0,
+      "conf70_cov": 0.869,
+      "conf70_acc": 0.9428,
+      "oot_n": 82,
+      "oot_rejection_recall": 0.5,
+      "in_taxonomy_n": 2053,
+      "in_taxonomy_retention": 0.9542,
+      "accepted_l2_acc": 0.9056
+    },
+    "skill_test_pure": {
+      "term_p": 0.5315,
+      "term_r": 0.4451,
+      "term_f1": 0.4845,
+      "exact_term_cat_f1": 0.4499,
+      "matched_assert_acc": 0.6526,
+      "ascii_p": 0.61,
+      "ascii_r": 0.724,
+      "ascii_f1": 0.6621,
+      "cjk_p": 0.4491,
+      "cjk_r": 0.2874,
+      "cjk_f1": 0.3505,
+      "healthcare_r": 0.3116,
+      "finance_legal_r": 0.1421,
+      "construction_mep_r": 0.2271,
+      "business_r": 0.2955,
+      "hallucinations": 0,
+      "negated_leaks": 0
+    },
+    "elapsed_sec": 942.6
+  },
+  "variants": {
+    "int8_per_channel_qint8": {
+      "variant": "int8_per_channel_qint8",
+      "onnx_mb": 115.48,
+      "latency": {
+        "cpu_4t_p50_ms": 12.94,
+        "cpu_4t_mean_ms": 20.46,
+        "cpu_4t_p95_ms": 66.16,
+        "n": 60
+      },
+      "logit_drift_vs_fp32": {
+        "l2_max_abs_delta": 2.4869,
+        "l1_max_abs_delta": 1.7998,
+        "l2_mean_abs_delta": 0.1677
+      },
+      "role_test": {
+        "l1_acc": 0.9289,
+        "l2_acc": 0.8914,
+        "l2_macro_f1": 0.8867,
+        "tree_consistency": 1.0,
+        "conf70_cov": 0.8699,
+        "conf70_acc": 0.944,
+        "oot_n": 82,
+        "oot_rejection_recall": 0.5488,
+        "in_taxonomy_n": 2053,
+        "in_taxonomy_retention": 0.9508,
+        "accepted_l2_acc": 0.9068
+      },
+      "skill_test_pure": {
+        "term_p": 0.5443,
+        "term_r": 0.4277,
+        "term_f1": 0.479,
+        "exact_term_cat_f1": 0.4458,
+        "matched_assert_acc": 0.644,
+        "ascii_p": 0.6256,
+        "ascii_r": 0.7054,
+        "ascii_f1": 0.6631,
+        "cjk_p": 0.4569,
+        "cjk_r": 0.2706,
+        "cjk_f1": 0.3399,
+        "healthcare_r": 0.2916,
+        "finance_legal_r": 0.1384,
+        "construction_mep_r": 0.2198,
+        "business_r": 0.2857,
+        "hallucinations": 0,
+        "negated_leaks": 0
+      },
+      "elapsed_sec": 505.0
+    },
+    "int8_per_channel_fp32_heads": {
+      "variant": "int8_per_channel_fp32_heads",
+      "onnx_mb": 117.57,
+      "latency": {
+        "cpu_4t_p50_ms": 12.3,
+        "cpu_4t_mean_ms": 20.53,
+        "cpu_4t_p95_ms": 66.54,
+        "n": 60
+      },
+      "logit_drift_vs_fp32": {
+        "l2_max_abs_delta": 2.5247,
+        "l1_max_abs_delta": 1.8117,
+        "l2_mean_abs_delta": 0.1674
+      },
+      "role_test": {
+        "l1_acc": 0.9289,
+        "l2_acc": 0.8919,
+        "l2_macro_f1": 0.887,
+        "tree_consistency": 1.0,
+        "conf70_cov": 0.8704,
+        "conf70_acc": 0.9429,
+        "oot_n": 82,
+        "oot_rejection_recall": 0.5366,
+        "in_taxonomy_n": 2053,
+        "in_taxonomy_retention": 0.9508,
+        "accepted_l2_acc": 0.9078
+      },
+      "skill_test_pure": {
+        "term_p": 0.545,
+        "term_r": 0.4273,
+        "term_f1": 0.479,
+        "exact_term_cat_f1": 0.4459,
+        "matched_assert_acc": 0.6439,
+        "ascii_p": 0.626,
+        "ascii_r": 0.705,
+        "ascii_f1": 0.6631,
+        "cjk_p": 0.4577,
+        "cjk_r": 0.2703,
+        "cjk_f1": 0.3398,
+        "healthcare_r": 0.2916,
+        "finance_legal_r": 0.1366,
+        "construction_mep_r": 0.2198,
+        "business_r": 0.2854,
+        "hallucinations": 0,
+        "negated_leaks": 0
+      },
+      "elapsed_sec": 448.1
+    },
+    "int8_per_channel_fp32_ffn_out_heads": {
+      "variant": "int8_per_channel_fp32_ffn_out_heads",
+      "onnx_mb": 137.78,
+      "latency": {
+        "cpu_4t_p50_ms": 18.75,
+        "cpu_4t_mean_ms": 30.4,
+        "cpu_4t_p95_ms": 100.08,
+        "n": 60
+      },
+      "logit_drift_vs_fp32": {
+        "l2_max_abs_delta": 0.8725,
+        "l1_max_abs_delta": 0.7633,
+        "l2_mean_abs_delta": 0.0836
+      },
+      "role_test": {
+        "l1_acc": 0.9279,
+        "l2_acc": 0.8919,
+        "l2_macro_f1": 0.8887,
+        "tree_consistency": 1.0,
+        "conf70_cov": 0.8651,
+        "conf70_acc": 0.942,
+        "oot_n": 82,
+        "oot_rejection_recall": 0.4878,
+        "in_taxonomy_n": 2053,
+        "in_taxonomy_retention": 0.9513,
+        "accepted_l2_acc": 0.9099
+      },
+      "skill_test_pure": {
+        "term_p": 0.541,
+        "term_r": 0.4333,
+        "term_f1": 0.4812,
+        "exact_term_cat_f1": 0.4486,
+        "matched_assert_acc": 0.6497,
+        "ascii_p": 0.6177,
+        "ascii_r": 0.7172,
+        "ascii_f1": 0.6637,
+        "cjk_p": 0.4566,
+        "cjk_r": 0.2727,
+        "cjk_f1": 0.3414,
+        "healthcare_r": 0.2904,
+        "finance_legal_r": 0.1348,
+        "construction_mep_r": 0.2174,
+        "business_r": 0.279,
+        "hallucinations": 0,
+        "negated_leaks": 0
+      },
+      "elapsed_sec": 581.7
+    },
+    "int8_quint8_per_channel_fp32_heads": {
+      "variant": "int8_quint8_per_channel_fp32_heads",
+      "onnx_mb": 117.59,
+      "latency": {
+        "cpu_4t_p50_ms": 11.19,
+        "cpu_4t_mean_ms": 18.98,
+        "cpu_4t_p95_ms": 66.12,
+        "n": 60
+      },
+      "logit_drift_vs_fp32": {
+        "l2_max_abs_delta": 2.411,
+        "l1_max_abs_delta": 1.6854,
+        "l2_mean_abs_delta": 0.1673
+      },
+      "role_test": {
+        "l1_acc": 0.926,
+        "l2_acc": 0.887,
+        "l2_macro_f1": 0.8827,
+        "tree_consistency": 1.0,
+        "conf70_cov": 0.8729,
+        "conf70_acc": 0.9364,
+        "oot_n": 82,
+        "oot_rejection_recall": 0.5122,
+        "in_taxonomy_n": 2053,
+        "in_taxonomy_retention": 0.9513,
+        "accepted_l2_acc": 0.9037
+      },
+      "skill_test_pure": {
+        "term_p": 0.5462,
+        "term_r": 0.4251,
+        "term_f1": 0.4781,
+        "exact_term_cat_f1": 0.4455,
+        "matched_assert_acc": 0.6503,
+        "ascii_p": 0.6301,
+        "ascii_r": 0.7067,
+        "ascii_f1": 0.6662,
+        "cjk_p": 0.4551,
+        "cjk_r": 0.2659,
+        "cjk_f1": 0.3357,
+        "healthcare_r": 0.2766,
+        "finance_legal_r": 0.1293,
+        "construction_mep_r": 0.2198,
+        "business_r": 0.2822,
+        "hallucinations": 0,
+        "negated_leaks": 0
+      },
+      "elapsed_sec": 358.8
+    }
+  },
+  "winner": "int8_per_channel_fp32_ffn_out_heads"
+}

@@ -1,6 +1,8 @@
 # XData Local Distill: Comparative Benchmark, Ablation Study, Active Learning Blueprint & V9 Long-Context Architecture (`SP-DyChunk`)
 
 > **Zero-Leakage Evaluation Protocol** · **Single Unified Multilingual Model (118M Params, ONNX INT8 CPU)** · **81-Role V4 Taxonomy + OOT Rejection + 17-Category Verbatim Skill Span Extraction**
+>
+> **Follow-Up Deep Research Report**: See [**DEEP_RESEARCH_STUDIES_V9_CJK_QUANT_OSR_AL.md**](DEEP_RESEARCH_STUDIES_V9_CJK_QUANT_OSR_AL.md) for the strictly controlled 5-arm Fair V9 Ablation, CJK 5-bucket error taxonomy & Script-Aware Dual Thresholding, 8-regime Mixed-Precision & Per-Channel Outlier Quantization, 8-method Open-Set Recognition (OSR), 4-strategy Active Learning simulation, and 300-JD Human-Annotated Golden Dataset v1 evaluation.
 
 ---
 

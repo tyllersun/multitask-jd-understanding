@@ -25,11 +25,12 @@ from v8_taxonomy_v4 import SKILL_CATEGORIES_V8
 class RotaryCrossChunkFusionV9(nn.Module):
     """2-layer Pre-LN Cross-Chunk Transformer with 1D RoPE over window positions (extrapolates to K > 4)."""
 
-    def __init__(self, hidden_size: int = 384, num_heads: int = 6, num_layers: int = 2):
+    def __init__(self, hidden_size: int = 384, num_heads: int = 6, num_layers: int = 2, use_chunk_rope: bool = True):
         super().__init__()
         self.hidden_size = hidden_size
         self.num_heads = num_heads
         self.head_dim = hidden_size // num_heads
+        self.use_chunk_rope = use_chunk_rope
         self.chunk_rope = SinusoidalRoPE(self.head_dim)
         self.layers = nn.ModuleList([
             nn.ModuleDict({
@@ -73,8 +74,9 @@ class RotaryCrossChunkFusionV9(nn.Module):
             k = layer['k'](xn).view(B, K, H, Dh).transpose(1, 2)
             v = layer['v'](xn).view(B, K, H, Dh).transpose(1, 2)
             # Apply 1D RoPE along chunk axis K for relative chunk-order awareness
-            q = self.chunk_rope(q.reshape(B * H, K, Dh)).view(B, H, K, Dh)
-            k = self.chunk_rope(k.reshape(B * H, K, Dh)).view(B, H, K, Dh)
+            if self.use_chunk_rope:
+                q = self.chunk_rope(q.reshape(B * H, K, Dh)).view(B, H, K, Dh)
+                k = self.chunk_rope(k.reshape(B * H, K, Dh)).view(B, H, K, Dh)
             scores = torch.matmul(q, k.transpose(-1, -2)) / math.sqrt(Dh)
             scores = scores.masked_fill(~cm_k, -1e4)
             weights = torch.softmax(scores, dim=-1)

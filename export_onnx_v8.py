@@ -610,7 +610,13 @@ def main():
     np.testing.assert_allclose(np_cat_p, pt_cat_p.numpy(), atol=1e-4, rtol=1e-4, err_msg='stage2_cat_parity')
     np.testing.assert_allclose(np_asrt_p, pt_asrt_p.numpy(), atol=1e-4, rtol=1e-4, err_msg='stage2_asrt_parity')
     print(f'[ExportONNX-v8] Dynamic INT8 quantizing -> {int8_onnx.name}...', flush=True)
-    quantize_dynamic(model_input=str(fp32_onnx), model_output=str(int8_onnx), op_types_to_quantize=['MatMul', 'Gemm'], weight_type=QuantType.QInt8)
+    quantize_dynamic(
+        model_input=str(fp32_onnx),
+        model_output=str(int8_onnx),
+        op_types_to_quantize=['MatMul', 'Gemm'],
+        per_channel=True,
+        weight_type=QuantType.QInt8,
+    )
     shutil.copy2(tok_dir / 'tokenizer.json', BUNDLE_V8_DIR / 'tokenizer.json')
     print(f'[ExportONNX-v8] INT8 ONNX size = {int8_onnx.stat().st_size / (1024 * 1024):.2f} MB', flush=True)
 

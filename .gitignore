@@ -11,6 +11,7 @@ checkpoints/tokenizer/
 
 # Datasets, shadow logs & packaging archives
 data/
+golden_eval/data/
 shadow/
 *.jsonl
 *.tar.gz

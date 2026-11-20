@@ -36,6 +36,7 @@ LOCAL_PY_FILES = [
     'train_v8.py',
     'v8_taxonomy_v4.py',
     'benchmark_study/run_kaggle_ablation_suite.py',
+    'benchmark_study/run_fair_v9_ablation.py',
 ]
 
 DATA_FILES = [

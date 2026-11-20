@@ -1,0 +1,61 @@
+{
+  "arm_id": "arm5_v9_full",
+  "label": "Arm 5: + Zone-Gated Chunk Pooling (Full XData V9)",
+  "params_m": 121.42,
+  "steps": 3500,
+  "seed": 2028,
+  "avg_windows_role_test": 1.604,
+  "max_windows_role_test": 8,
+  "avg_windows_body_test": 1.64,
+  "max_windows_body_test": 8,
+  "calibration_float64": {
+    "t1": 1.1265,
+    "t2": 1.0161,
+    "alpha": 0.1094
+  },
+  "role_test": {
+    "l1_acc": 0.9284,
+    "l2_acc": 0.887,
+    "l2_macro_f1": 0.8859,
+    "conf70_cov": 0.8583,
+    "conf70_acc": 0.9467,
+    "new18_l2_acc": 0.9443,
+    "long_l2_acc": 0.9134,
+    "ultra_long_l2_acc": 0.917,
+    "ultra_long_n": 275,
+    "oot_rejection_recall": 0.6098,
+    "in_taxonomy_retention": 0.9338,
+    "accepted_l2_acc": 0.9009,
+    "nll": 0.5272,
+    "ece": 0.018,
+    "oot_auroc_p_oot": 0.8274,
+    "oot_aupr_p_oot": 0.232,
+    "gpu_latency_ms_per_doc": 8.602
+  },
+  "skill_test_val_tuned": {
+    "val_tuned_thr": -0.25,
+    "term_p": 0.5583,
+    "term_r": 0.4004,
+    "term_f1": 0.4664,
+    "cjk_r": 0.2264,
+    "ascii_r": 0.7081,
+    "matched_assert_acc": 0.6336,
+    "zone_macro_f1": 0.3555,
+    "negated_leak_rate": 0.00505,
+    "ultra_long_term_f1": 0.5566,
+    "ultra_long_term_r": 0.5739,
+    "ultra_long_n": 220,
+    "gpu_latency_ms_per_doc": 9.484
+  },
+  "skill_test_fixed_thr_m035": {
+    "term_p": 0.542,
+    "term_r": 0.4144,
+    "term_f1": 0.4697,
+    "cjk_r": 0.2423,
+    "ascii_r": 0.7186,
+    "matched_assert_acc": 0.6361,
+    "zone_macro_f1": 0.3555,
+    "negated_leak_rate": 0.00483
+  },
+  "elapsed_sec": 2485.7
+}

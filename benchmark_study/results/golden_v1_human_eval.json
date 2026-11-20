@@ -1,0 +1,1319 @@
+{
+  "golden_stats": {
+    "total_jds": 300,
+    "in_taxonomy_jds": 291,
+    "oot_jds": 9,
+    "total_skill_spans": 2255,
+    "non_negated_skill_spans": 2244,
+    "negated_skill_spans": 11
+  },
+  "models": {
+    "baseline_a_rules": {
+      "skills": {
+        "overall_strict": {
+          "p": 0.2569,
+          "r": 0.4055,
+          "f1": 0.3146,
+          "exact_term_cat_f1": 0.2517
+        },
+        "overall_relaxed_iou50": {
+          "p": 0.4037,
+          "r": 0.5664,
+          "f1": 0.4714
+        },
+        "ascii_strict": {
+          "p": 0.2968,
+          "r": 0.5445,
+          "f1": 0.3842
+        },
+        "cjk_strict": {
+          "p": 0.2142,
+          "r": 0.294,
+          "f1": 0.2478
+        },
+        "ascii_relaxed_iou50": {
+          "p": 0.4568,
+          "r": 0.7357,
+          "f1": 0.5637
+        },
+        "cjk_relaxed_iou50": {
+          "p": 0.3483,
+          "r": 0.4305,
+          "f1": 0.3851
+        },
+        "ultra_long_strict": {
+          "p": 0.2471,
+          "r": 0.5289,
+          "f1": 0.3369
+        },
+        "matched_assert_acc": 0.3923,
+        "weak_domains": {
+          "finance_legal": {
+            "p": 0.125,
+            "r": 0.0038,
+            "f1": 0.0074
+          },
+          "healthcare_clinical": {
+            "p": 0.75,
+            "r": 0.0896,
+            "f1": 0.16
+          },
+          "construction_mep": {
+            "p": 0.0988,
+            "r": 0.0777,
+            "f1": 0.087
+          },
+          "business": {
+            "p": 0.1983,
+            "r": 0.2568,
+            "f1": 0.2238
+          }
+        },
+        "audit": {
+          "total_extracted": 3542,
+          "verbatim_hallucinations": 0,
+          "negated_gold_total": 11,
+          "negated_leaked": 3,
+          "negated_leak_rate": 0.2727
+        }
+      }
+    },
+    "xdata_v81_int8_legacy_pertensor": {
+      "onnx_mb": 115.22,
+      "roles": {
+        "overall": {
+          "l1_acc": 0.8213,
+          "l2_acc": 0.7423,
+          "l2_macro_f1": 0.6641,
+          "tree_consistency": 1.0,
+          "conf70_cov": 0.7113,
+          "conf70_acc": 0.8551
+        },
+        "oot": {
+          "oot_n": 9,
+          "oot_rejection_recall": 0.3333,
+          "in_taxonomy_n": 291,
+          "in_taxonomy_retention": 0.8557,
+          "accepted_l2_acc": 0.7871,
+          "oot_auroc_p_oot": 0.6861,
+          "oot_auroc_energy": 0.8698
+        },
+        "slices": {
+          "new18_v4": {
+            "n": 36,
+            "l1_acc": 0.7778,
+            "l2_acc": 0.75
+          },
+          "ultra_long_ge1800c": {
+            "n": 55,
+            "l1_acc": 0.7636,
+            "l2_acc": 0.6909
+          },
+          "clear_only": {
+            "n": 184,
+            "l1_acc": 0.8804,
+            "l2_acc": 0.8424
+          },
+          "hybrid_only": {
+            "n": 103,
+            "l1_acc": 0.7282,
+            "l2_acc": 0.5728
+          }
+        },
+        "by_stratum": {
+          "S1_head_mid_roles": {
+            "n_in_tax": 73,
+            "l1_acc": 0.8767,
+            "l2_acc": 0.7945
+          },
+          "S2_new18_v4_roles": {
+            "n_in_tax": 44,
+            "l1_acc": 0.8182,
+            "l2_acc": 0.7727
+          },
+          "S3_hard_confusion": {
+            "n_in_tax": 40,
+            "l1_acc": 0.8,
+            "l2_acc": 0.7
+          },
+          "S4_oot_candidates": {
+            "n_in_tax": 37,
+            "l1_acc": 0.8108,
+            "l2_acc": 0.7297
+          },
+          "S5_cjk_weak_domains": {
+            "n_in_tax": 45,
+            "l1_acc": 0.8,
+            "l2_acc": 0.7333
+          },
+          "S6_ultra_long_jds": {
+            "n_in_tax": 32,
+            "l1_acc": 0.75,
+            "l2_acc": 0.6562
+          },
+          "S7_negated_clauses": {
+            "n_in_tax": 20,
+            "l1_acc": 0.85,
+            "l2_acc": 0.75
+          }
+        },
+        "error_count": 75,
+        "sample_errors": [
+          {
+            "golden_id": "GOLD-0006",
+            "stratum": "S2_new18_v4_roles",
+            "ambiguity": "CLEAR",
+            "title": "麵包烘烤人員(薪資45K起+津貼2000元)",
+            "gold_l2": "cook",
+            "pred_l2": "production_operator",
+            "conf": 0.804
+          },
+          {
+            "golden_id": "GOLD-0007",
+            "stratum": "S1_head_mid_roles",
+            "ambiguity": "HYBRID",
+            "title": "Chuyên viên Kinh doanh",
+            "gold_l2": "financial_services_broker",
+            "pred_l2": "sales",
+            "conf": 0.18
+          },
+          {
+            "golden_id": "GOLD-0008",
+            "stratum": "S5_cjk_weak_domains",
+            "ambiguity": "HYBRID",
+            "title": "總務專員(台北辦公室)",
+            "gold_l2": "administrative_assistant",
+            "pred_l2": "facilities_engineer",
+            "conf": 0.363
+          },
+          {
+            "golden_id": "GOLD-0009",
+            "stratum": "S6_ultra_long_jds",
+            "ambiguity": "BORDERLINE_OOT",
+            "title": "Specialist, Handbags & Fashion",
+            "gold_l2": "sales",
+            "pred_l2": "procurement_specialist",
+            "conf": 0.119
+          },
+          {
+            "golden_id": "GOLD-0015",
+            "stratum": "S3_hard_confusion",
+            "ambiguity": "CLEAR",
+            "title": "Manager Klinik",
+            "gold_l2": "operations",
+            "pred_l2": "project_manager",
+            "conf": 0.194
+          },
+          {
+            "golden_id": "GOLD-0024",
+            "stratum": "S5_cjk_weak_domains",
+            "ambiguity": "HYBRID",
+            "title": "外銷業務助理-桃園",
+            "gold_l2": "logistics_specialist",
+            "pred_l2": "sales",
+            "conf": 0.67
+          },
+          {
+            "golden_id": "GOLD-0025",
+            "stratum": "S1_head_mid_roles",
+            "ambiguity": "CLEAR",
+            "title": "Quản lý nhà hàng",
+            "gold_l2": "store_manager",
+            "pred_l2": "hr",
+            "conf": 0.645
+          },
+          {
+            "golden_id": "GOLD-0033",
+            "stratum": "S4_oot_candidates",
+            "ambiguity": "HYBRID",
+            "title": "現場儲備幹部",
+            "gold_l2": "process_engineer",
+            "pred_l2": "equipment_engineer",
+            "conf": 0.249
+          },
+          {
+            "golden_id": "GOLD-0034",
+            "stratum": "S6_ultra_long_jds",
+            "ambiguity": "HYBRID",
+            "title": "Market Access Manager",
+            "gold_l2": "marketing",
+            "pred_l2": "product_manager",
+            "conf": 0.381
+          },
+          {
+            "golden_id": "GOLD-0040",
+            "stratum": "S5_cjk_weak_domains",
+            "ambiguity": "CLEAR",
+            "title": "通訊工程師(薪38000元~45000元)(保障年薪14個月)",
+            "gold_l2": "mep_electrical_technician",
+            "pred_l2": "hardware_engineer",
+            "conf": 0.118
+          },
+          {
+            "golden_id": "GOLD-0042",
+            "stratum": "S6_ultra_long_jds",
+            "ambiguity": "HYBRID",
+            "title": "Insurance & Marketing Governance Assistant Manager",
+            "gold_l2": "legal",
+            "pred_l2": "administrative_assistant",
+            "conf": 0.422
+          },
+          {
+            "golden_id": "GOLD-0045",
+            "stratum": "S2_new18_v4_roles",
+            "ambiguity": "CLEAR",
+            "title": "中壢保險同業轉任主管、經理、籌備處、處經理",
+            "gold_l2": "financial_services_broker",
+            "pred_l2": "sales",
+            "conf": 0.609
+          },
+          {
+            "golden_id": "GOLD-0047",
+            "stratum": "S5_cjk_weak_domains",
+            "ambiguity": "CLEAR",
+            "title": "【擴廠需求】固定日班 機台清潔 技術員 助理工程師 空調環境 (無經驗可)",
+            "gold_l2": "production_operator",
+            "pred_l2": "equipment_engineer",
+            "conf": 0.265
+          },
+          {
+            "golden_id": "GOLD-0048",
+            "stratum": "S7_negated_clauses",
+            "ambiguity": "CLEAR",
+            "title": "【潮味決 基隆新豐分社】假日兼職夥伴(可固定六日排班者優先錄取)時薪210元",
+            "gold_l2": "food_service_worker",
+            "pred_l2": "cook",
+            "conf": 0.605
+          },
+          {
+            "golden_id": "GOLD-0050",
+            "stratum": "S6_ultra_long_jds",
+            "ambiguity": "HYBRID",
+            "title": "零售店商化副理 Retail Assistant Manager",
+            "gold_l2": "marketing",
+            "pred_l2": "store_manager",
+            "conf": 0.682
+          }
+        ]
+      },
+      "skills_ort_strict": {
+        "term_p": 0.6153,
+        "term_r": 0.2259,
+        "term_f1": 0.3305,
+        "exact_term_cat_f1": 0.2764,
+        "matched_assert_acc": 0.716,
+        "ascii_f1": 0.4373,
+        "ascii_r": 0.3213,
+        "cjk_f1": 0.2325,
+        "cjk_r": 0.1494,
+        "weak_domains": {
+          "finance_legal": {
+            "p": 0.9444,
+            "r": 0.0646,
+            "f1": 0.121,
+            "support": 263
+          },
+          "healthcare_clinical": {
+            "p": 1.0,
+            "r": 0.2239,
+            "f1": 0.3659,
+            "support": 67
+          },
+          "construction_mep": {
+            "p": 0.9,
+            "r": 0.1748,
+            "f1": 0.2927,
+            "support": 103
+          },
+          "business": {
+            "p": 0.7069,
+            "r": 0.1316,
+            "f1": 0.2219,
+            "support": 623
+          }
+        },
+        "audit": {
+          "total_extracted": 851,
+          "verbatim_hallucination_count": 0,
+          "verbatim_hallucination_rate": 0.0,
+          "negated_clause_total": 80,
+          "negated_clause_leak_count": 0,
+          "negated_clause_leak_rate": 0.0
+        }
+      }
+    },
+    "xdata_v81_int8_perchannel_mixed": {
+      "onnx_mb": 137.78,
+      "roles": {
+        "overall": {
+          "l1_acc": 0.8351,
+          "l2_acc": 0.7457,
+          "l2_macro_f1": 0.6378,
+          "tree_consistency": 1.0,
+          "conf70_cov": 0.701,
+          "conf70_acc": 0.8725
+        },
+        "oot": {
+          "oot_n": 9,
+          "oot_rejection_recall": 0.4444,
+          "in_taxonomy_n": 291,
+          "in_taxonomy_retention": 0.8591,
+          "accepted_l2_acc": 0.8,
+          "oot_auroc_p_oot": 0.7377,
+          "oot_auroc_energy": 0.8706
+        },
+        "slices": {
+          "new18_v4": {
+            "n": 36,
+            "l1_acc": 0.8056,
+            "l2_acc": 0.7778
+          },
+          "ultra_long_ge1800c": {
+            "n": 55,
+            "l1_acc": 0.8,
+            "l2_acc": 0.7273
+          },
+          "clear_only": {
+            "n": 184,
+            "l1_acc": 0.9076,
+            "l2_acc": 0.8533
+          },
+          "hybrid_only": {
+            "n": 103,
+            "l1_acc": 0.7184,
+            "l2_acc": 0.5728
+          }
+        },
+        "by_stratum": {
+          "S1_head_mid_roles": {
+            "n_in_tax": 73,
+            "l1_acc": 0.8767,
+            "l2_acc": 0.7808
+          },
+          "S2_new18_v4_roles": {
+            "n_in_tax": 44,
+            "l1_acc": 0.8636,
+            "l2_acc": 0.7955
+          },
+          "S3_hard_confusion": {
+            "n_in_tax": 40,
+            "l1_acc": 0.825,
+            "l2_acc": 0.675
+          },
+          "S4_oot_candidates": {
+            "n_in_tax": 37,
+            "l1_acc": 0.8108,
+            "l2_acc": 0.7297
+          },
+          "S5_cjk_weak_domains": {
+            "n_in_tax": 45,
+            "l1_acc": 0.8222,
+            "l2_acc": 0.7556
+          },
+          "S6_ultra_long_jds": {
+            "n_in_tax": 32,
+            "l1_acc": 0.7812,
+            "l2_acc": 0.6875
+          },
+          "S7_negated_clauses": {
+            "n_in_tax": 20,
+            "l1_acc": 0.8,
+            "l2_acc": 0.75
+          }
+        },
+        "error_count": 74,
+        "sample_errors": [
+          {
+            "golden_id": "GOLD-0006",
+            "stratum": "S2_new18_v4_roles",
+            "ambiguity": "CLEAR",
+            "title": "麵包烘烤人員(薪資45K起+津貼2000元)",
+            "gold_l2": "cook",
+            "pred_l2": "production_operator",
+            "conf": 0.405
+          },
+          {
+            "golden_id": "GOLD-0007",
+            "stratum": "S1_head_mid_roles",
+            "ambiguity": "HYBRID",
+            "title": "Chuyên viên Kinh doanh",
+            "gold_l2": "financial_services_broker",
+            "pred_l2": "sales",
+            "conf": 0.258
+          },
+          {
+            "golden_id": "GOLD-0008",
+            "stratum": "S5_cjk_weak_domains",
+            "ambiguity": "HYBRID",
+            "title": "總務專員(台北辦公室)",
+            "gold_l2": "administrative_assistant",
+            "pred_l2": "property_management",
+            "conf": 0.305
+          },
+          {
+            "golden_id": "GOLD-0009",
+            "stratum": "S6_ultra_long_jds",
+            "ambiguity": "BORDERLINE_OOT",
+            "title": "Specialist, Handbags & Fashion",
+            "gold_l2": "sales",
+            "pred_l2": "financial_services_broker",
+            "conf": 0.215
+          },
+          {
+            "golden_id": "GOLD-0024",
+            "stratum": "S5_cjk_weak_domains",
+            "ambiguity": "HYBRID",
+            "title": "外銷業務助理-桃園",
+            "gold_l2": "logistics_specialist",
+            "pred_l2": "administrative_assistant",
+            "conf": 0.217
+          },
+          {
+            "golden_id": "GOLD-0030",
+            "stratum": "S1_head_mid_roles",
+            "ambiguity": "CLEAR",
+            "title": "Nhân viên Văn phòng",
+            "gold_l2": "administrative_assistant",
+            "pred_l2": "hr",
+            "conf": 0.39
+          },
+          {
+            "golden_id": "GOLD-0033",
+            "stratum": "S4_oot_candidates",
+            "ambiguity": "HYBRID",
+            "title": "現場儲備幹部",
+            "gold_l2": "process_engineer",
+            "pred_l2": "production_operator",
+            "conf": 0.393
+          },
+          {
+            "golden_id": "GOLD-0036",
+            "stratum": "S6_ultra_long_jds",
+            "ambiguity": "CLEAR",
+            "title": "Jr. Shopify/Website Developer for INTL Ecommerce",
+            "gold_l2": "fullstack_engineer",
+            "pred_l2": "mobile_engineer",
+            "conf": 0.475
+          },
+          {
+            "golden_id": "GOLD-0047",
+            "stratum": "S5_cjk_weak_domains",
+            "ambiguity": "CLEAR",
+            "title": "【擴廠需求】固定日班 機台清潔 技術員 助理工程師 空調環境 (無經驗可)",
+            "gold_l2": "production_operator",
+            "pred_l2": "equipment_engineer",
+            "conf": 0.318
+          },
+          {
+            "golden_id": "GOLD-0050",
+            "stratum": "S6_ultra_long_jds",
+            "ambiguity": "HYBRID",
+            "title": "零售店商化副理 Retail Assistant Manager",
+            "gold_l2": "marketing",
+            "pred_l2": "store_manager",
+            "conf": 0.882
+          },
+          {
+            "golden_id": "GOLD-0051",
+            "stratum": "S5_cjk_weak_domains",
+            "ambiguity": "HYBRID",
+            "title": "英文業務助理",
+            "gold_l2": "administrative_assistant",
+            "pred_l2": "sales",
+            "conf": 0.894
+          },
+          {
+            "golden_id": "GOLD-0054",
+            "stratum": "S6_ultra_long_jds",
+            "ambiguity": "HYBRID",
+            "title": "Field Service Engineer-Taichung",
+            "gold_l2": "field_application_engineer",
+            "pred_l2": "equipment_engineer",
+            "conf": 0.424
+          },
+          {
+            "golden_id": "GOLD-0074",
+            "stratum": "S7_negated_clauses",
+            "ambiguity": "CLEAR",
+            "title": "電子鎖安裝技師/學徒",
+            "gold_l2": "mep_electrical_technician",
+            "pred_l2": "equipment_engineer",
+            "conf": 0.342
+          },
+          {
+            "golden_id": "GOLD-0077",
+            "stratum": "S1_head_mid_roles",
+            "ambiguity": "CLEAR",
+            "title": "SUBWAY 南京三民店 兼職人員",
+            "gold_l2": "food_service_worker",
+            "pred_l2": "retail_associate",
+            "conf": 0.851
+          },
+          {
+            "golden_id": "GOLD-0089",
+            "stratum": "S2_new18_v4_roles",
+            "ambiguity": "HYBRID",
+            "title": "國中部帶班導師",
+            "gold_l2": "education_support",
+            "pred_l2": "teacher",
+            "conf": 0.444
+          }
+        ]
+      },
+      "skills_ort_strict": {
+        "term_p": 0.5563,
+        "term_r": 0.2754,
+        "term_f1": 0.3684,
+        "exact_term_cat_f1": 0.2969,
+        "matched_assert_acc": 0.7006,
+        "ascii_f1": 0.4759,
+        "ascii_r": 0.3764,
+        "cjk_f1": 0.2727,
+        "cjk_r": 0.1944,
+        "weak_domains": {
+          "finance_legal": {
+            "p": 0.9091,
+            "r": 0.1141,
+            "f1": 0.2027,
+            "support": 263
+          },
+          "healthcare_clinical": {
+            "p": 0.7917,
+            "r": 0.2836,
+            "f1": 0.4176,
+            "support": 67
+          },
+          "construction_mep": {
+            "p": 0.75,
+            "r": 0.2039,
+            "f1": 0.3206,
+            "support": 103
+          },
+          "business": {
+            "p": 0.6082,
+            "r": 0.1669,
+            "f1": 0.262,
+            "support": 623
+          }
+        },
+        "audit": {
+          "total_extracted": 1136,
+          "verbatim_hallucination_count": 0,
+          "verbatim_hallucination_rate": 0.0,
+          "negated_clause_total": 80,
+          "negated_clause_leak_count": 0,
+          "negated_clause_leak_rate": 0.0
+        }
+      }
+    },
+    "xdata_v81_fp32": {
+      "roles": {
+        "overall": {
+          "l1_acc": 0.8316,
+          "l2_acc": 0.7457,
+          "l2_macro_f1": 0.6121,
+          "tree_consistency": 1.0,
+          "conf70_cov": 0.7079,
+          "conf70_acc": 0.8689
+        },
+        "oot": {
+          "oot_n": 9,
+          "oot_rejection_recall": 0.4444,
+          "in_taxonomy_n": 291,
+          "in_taxonomy_retention": 0.8522,
+          "accepted_l2_acc": 0.7903,
+          "oot_auroc_p_oot": 0.7274,
+          "oot_auroc_energy": 0.8717
+        },
+        "slices": {
+          "new18_v4": {
+            "n": 36,
+            "l1_acc": 0.8056,
+            "l2_acc": 0.7778
+          },
+          "ultra_long_ge1800c": {
+            "n": 55,
+            "l1_acc": 0.8,
+            "l2_acc": 0.7091
+          },
+          "clear_only": {
+            "n": 184,
+            "l1_acc": 0.9022,
+            "l2_acc": 0.8587
+          },
+          "hybrid_only": {
+            "n": 103,
+            "l1_acc": 0.7184,
+            "l2_acc": 0.5631
+          }
+        },
+        "by_stratum": {
+          "S1_head_mid_roles": {
+            "n_in_tax": 73,
+            "l1_acc": 0.8767,
+            "l2_acc": 0.7945
+          },
+          "S2_new18_v4_roles": {
+            "n_in_tax": 44,
+            "l1_acc": 0.8636,
+            "l2_acc": 0.7955
+          },
+          "S3_hard_confusion": {
+            "n_in_tax": 40,
+            "l1_acc": 0.825,
+            "l2_acc": 0.7
+          },
+          "S4_oot_candidates": {
+            "n_in_tax": 37,
+            "l1_acc": 0.7838,
+            "l2_acc": 0.7027
+          },
+          "S5_cjk_weak_domains": {
+            "n_in_tax": 45,
+            "l1_acc": 0.8222,
+            "l2_acc": 0.7556
+          },
+          "S6_ultra_long_jds": {
+            "n_in_tax": 32,
+            "l1_acc": 0.7812,
+            "l2_acc": 0.6562
+          },
+          "S7_negated_clauses": {
+            "n_in_tax": 20,
+            "l1_acc": 0.8,
+            "l2_acc": 0.75
+          }
+        },
+        "error_count": 74,
+        "sample_errors": [
+          {
+            "golden_id": "GOLD-0006",
+            "stratum": "S2_new18_v4_roles",
+            "ambiguity": "CLEAR",
+            "title": "麵包烘烤人員(薪資45K起+津貼2000元)",
+            "gold_l2": "cook",
+            "pred_l2": "production_operator",
+            "conf": 0.577
+          },
+          {
+            "golden_id": "GOLD-0007",
+            "stratum": "S1_head_mid_roles",
+            "ambiguity": "HYBRID",
+            "title": "Chuyên viên Kinh doanh",
+            "gold_l2": "financial_services_broker",
+            "pred_l2": "sales",
+            "conf": 0.29
+          },
+          {
+            "golden_id": "GOLD-0008",
+            "stratum": "S5_cjk_weak_domains",
+            "ambiguity": "HYBRID",
+            "title": "總務專員(台北辦公室)",
+            "gold_l2": "administrative_assistant",
+            "pred_l2": "property_management",
+            "conf": 0.357
+          },
+          {
+            "golden_id": "GOLD-0009",
+            "stratum": "S6_ultra_long_jds",
+            "ambiguity": "BORDERLINE_OOT",
+            "title": "Specialist, Handbags & Fashion",
+            "gold_l2": "sales",
+            "pred_l2": "financial_services_broker",
+            "conf": 0.241
+          },
+          {
+            "golden_id": "GOLD-0018",
+            "stratum": "S4_oot_candidates",
+            "ambiguity": "CLEAR",
+            "title": "舞蹈指導與舞蹈家,儲備幹部,其他才藝類老師",
+            "gold_l2": "teacher",
+            "pred_l2": "fitness_sports_coach",
+            "conf": 0.447
+          },
+          {
+            "golden_id": "GOLD-0033",
+            "stratum": "S4_oot_candidates",
+            "ambiguity": "HYBRID",
+            "title": "現場儲備幹部",
+            "gold_l2": "process_engineer",
+            "pred_l2": "production_operator",
+            "conf": 0.299
+          },
+          {
+            "golden_id": "GOLD-0036",
+            "stratum": "S6_ultra_long_jds",
+            "ambiguity": "CLEAR",
+            "title": "Jr. Shopify/Website Developer for INTL Ecommerce",
+            "gold_l2": "fullstack_engineer",
+            "pred_l2": "mobile_engineer",
+            "conf": 0.464
+          },
+          {
+            "golden_id": "GOLD-0042",
+            "stratum": "S6_ultra_long_jds",
+            "ambiguity": "HYBRID",
+            "title": "Insurance & Marketing Governance Assistant Manager",
+            "gold_l2": "legal",
+            "pred_l2": "administrative_assistant",
+            "conf": 0.395
+          },
+          {
+            "golden_id": "GOLD-0047",
+            "stratum": "S5_cjk_weak_domains",
+            "ambiguity": "CLEAR",
+            "title": "【擴廠需求】固定日班 機台清潔 技術員 助理工程師 空調環境 (無經驗可)",
+            "gold_l2": "production_operator",
+            "pred_l2": "equipment_engineer",
+            "conf": 0.28
+          },
+          {
+            "golden_id": "GOLD-0050",
+            "stratum": "S6_ultra_long_jds",
+            "ambiguity": "HYBRID",
+            "title": "零售店商化副理 Retail Assistant Manager",
+            "gold_l2": "marketing",
+            "pred_l2": "store_manager",
+            "conf": 0.869
+          },
+          {
+            "golden_id": "GOLD-0051",
+            "stratum": "S5_cjk_weak_domains",
+            "ambiguity": "HYBRID",
+            "title": "英文業務助理",
+            "gold_l2": "administrative_assistant",
+            "pred_l2": "sales",
+            "conf": 0.797
+          },
+          {
+            "golden_id": "GOLD-0054",
+            "stratum": "S6_ultra_long_jds",
+            "ambiguity": "HYBRID",
+            "title": "Field Service Engineer-Taichung",
+            "gold_l2": "field_application_engineer",
+            "pred_l2": "equipment_engineer",
+            "conf": 0.512
+          },
+          {
+            "golden_id": "GOLD-0077",
+            "stratum": "S1_head_mid_roles",
+            "ambiguity": "CLEAR",
+            "title": "SUBWAY 南京三民店 兼職人員",
+            "gold_l2": "food_service_worker",
+            "pred_l2": "retail_associate",
+            "conf": 0.824
+          },
+          {
+            "golden_id": "GOLD-0089",
+            "stratum": "S2_new18_v4_roles",
+            "ambiguity": "HYBRID",
+            "title": "國中部帶班導師",
+            "gold_l2": "education_support",
+            "pred_l2": "teacher",
+            "conf": 0.453
+          },
+          {
+            "golden_id": "GOLD-0090",
+            "stratum": "S3_hard_confusion",
+            "ambiguity": "BORDERLINE_OOT",
+            "title": "咖啡吧台手-信義松勤店-正職人員",
+            "gold_l2": "food_service_worker",
+            "pred_l2": "retail_associate",
+            "conf": 0.605
+          }
+        ]
+      },
+      "skills_uniform_m045": {
+        "overall_strict": {
+          "p": 0.5556,
+          "r": 0.2937,
+          "f1": 0.3843,
+          "exact_term_cat_f1": 0.3191
+        },
+        "overall_relaxed_iou50": {
+          "p": 0.6876,
+          "r": 0.3708,
+          "f1": 0.4818
+        },
+        "ascii_strict": {
+          "p": 0.6352,
+          "r": 0.3834,
+          "f1": 0.4782
+        },
+        "cjk_strict": {
+          "p": 0.4734,
+          "r": 0.2217,
+          "f1": 0.302
+        },
+        "ascii_relaxed_iou50": {
+          "p": 0.7767,
+          "r": 0.4875,
+          "f1": 0.599
+        },
+        "cjk_relaxed_iou50": {
+          "p": 0.5918,
+          "r": 0.2771,
+          "f1": 0.3775
+        },
+        "ultra_long_strict": {
+          "p": 0.5676,
+          "r": 0.3149,
+          "f1": 0.4051
+        },
+        "matched_assert_acc": 0.7056,
+        "weak_domains": {
+          "finance_legal": {
+            "p": 0.7273,
+            "r": 0.0304,
+            "f1": 0.0584
+          },
+          "healthcare_clinical": {
+            "p": 0.7391,
+            "r": 0.2537,
+            "f1": 0.3778
+          },
+          "construction_mep": {
+            "p": 0.619,
+            "r": 0.1262,
+            "f1": 0.2097
+          },
+          "business": {
+            "p": 0.5988,
+            "r": 0.1653,
+            "f1": 0.2591
+          }
+        },
+        "audit": {
+          "total_extracted": 1186,
+          "verbatim_hallucinations": 0,
+          "negated_gold_total": 11,
+          "negated_leaked": 2,
+          "negated_leak_rate": 0.1818
+        }
+      },
+      "skills_script_aware_dual": {
+        "overall_strict": {
+          "p": 0.548,
+          "r": 0.3079,
+          "f1": 0.3943,
+          "exact_term_cat_f1": 0.321
+        },
+        "overall_relaxed_iou50": {
+          "p": 0.6682,
+          "r": 0.3815,
+          "f1": 0.4857
+        },
+        "ascii_strict": {
+          "p": 0.6655,
+          "r": 0.3664,
+          "f1": 0.4726
+        },
+        "cjk_strict": {
+          "p": 0.4571,
+          "r": 0.261,
+          "f1": 0.3323
+        },
+        "ascii_relaxed_iou50": {
+          "p": 0.7923,
+          "r": 0.4545,
+          "f1": 0.5776
+        },
+        "cjk_relaxed_iou50": {
+          "p": 0.5678,
+          "r": 0.3229,
+          "f1": 0.4117
+        },
+        "ultra_long_strict": {
+          "p": 0.599,
+          "r": 0.305,
+          "f1": 0.4042
+        },
+        "matched_assert_acc": 0.7178,
+        "weak_domains": {
+          "finance_legal": {
+            "p": 0.625,
+            "r": 0.038,
+            "f1": 0.0717
+          },
+          "healthcare_clinical": {
+            "p": 0.7241,
+            "r": 0.3134,
+            "f1": 0.4375
+          },
+          "construction_mep": {
+            "p": 0.56,
+            "r": 0.1359,
+            "f1": 0.2188
+          },
+          "business": {
+            "p": 0.5648,
+            "r": 0.175,
+            "f1": 0.2672
+          }
+        },
+        "audit": {
+          "total_extracted": 1261,
+          "verbatim_hallucinations": 0,
+          "negated_gold_total": 11,
+          "negated_leaked": 2,
+          "negated_leak_rate": 0.1818
+        }
+      }
+    },
+    "xdata_v9_sp_dychunk_fp32": {
+      "roles": {
+        "overall": {
+          "l1_acc": 0.8454,
+          "l2_acc": 0.7663,
+          "l2_macro_f1": 0.6385,
+          "tree_consistency": 1.0,
+          "conf70_cov": 0.6667,
+          "conf70_acc": 0.8814
+        },
+        "oot": {
+          "oot_n": 9,
+          "oot_rejection_recall": 0.5556,
+          "in_taxonomy_n": 291,
+          "in_taxonomy_retention": 0.7835,
+          "accepted_l2_acc": 0.8026,
+          "oot_auroc_p_oot": 0.6705,
+          "oot_auroc_energy": 0.8454
+        },
+        "slices": {
+          "new18_v4": {
+            "n": 36,
+            "l1_acc": 0.75,
+            "l2_acc": 0.7222
+          },
+          "ultra_long_ge1800c": {
+            "n": 55,
+            "l1_acc": 0.7818,
+            "l2_acc": 0.7091
+          },
+          "clear_only": {
+            "n": 184,
+            "l1_acc": 0.9293,
+            "l2_acc": 0.8804
+          },
+          "hybrid_only": {
+            "n": 103,
+            "l1_acc": 0.699,
+            "l2_acc": 0.5728
+          }
+        },
+        "by_stratum": {
+          "S1_head_mid_roles": {
+            "n_in_tax": 73,
+            "l1_acc": 0.8904,
+            "l2_acc": 0.8493
+          },
+          "S2_new18_v4_roles": {
+            "n_in_tax": 44,
+            "l1_acc": 0.8182,
+            "l2_acc": 0.7955
+          },
+          "S3_hard_confusion": {
+            "n_in_tax": 40,
+            "l1_acc": 0.875,
+            "l2_acc": 0.725
+          },
+          "S4_oot_candidates": {
+            "n_in_tax": 37,
+            "l1_acc": 0.7838,
+            "l2_acc": 0.6757
+          },
+          "S5_cjk_weak_domains": {
+            "n_in_tax": 45,
+            "l1_acc": 0.8889,
+            "l2_acc": 0.7778
+          },
+          "S6_ultra_long_jds": {
+            "n_in_tax": 32,
+            "l1_acc": 0.7812,
+            "l2_acc": 0.6875
+          },
+          "S7_negated_clauses": {
+            "n_in_tax": 20,
+            "l1_acc": 0.8,
+            "l2_acc": 0.75
+          }
+        },
+        "error_count": 68,
+        "sample_errors": [
+          {
+            "golden_id": "GOLD-0002",
+            "stratum": "S4_oot_candidates",
+            "ambiguity": "CLEAR",
+            "title": "Event Coordinator",
+            "gold_l2": "project_manager",
+            "pred_l2": "hotel_front_desk",
+            "conf": 0.261
+          },
+          {
+            "golden_id": "GOLD-0006",
+            "stratum": "S2_new18_v4_roles",
+            "ambiguity": "CLEAR",
+            "title": "麵包烘烤人員(薪資45K起+津貼2000元)",
+            "gold_l2": "cook",
+            "pred_l2": "production_operator",
+            "conf": 0.357
+          },
+          {
+            "golden_id": "GOLD-0007",
+            "stratum": "S1_head_mid_roles",
+            "ambiguity": "HYBRID",
+            "title": "Chuyên viên Kinh doanh",
+            "gold_l2": "financial_services_broker",
+            "pred_l2": "sales",
+            "conf": 0.177
+          },
+          {
+            "golden_id": "GOLD-0024",
+            "stratum": "S5_cjk_weak_domains",
+            "ambiguity": "HYBRID",
+            "title": "外銷業務助理-桃園",
+            "gold_l2": "logistics_specialist",
+            "pred_l2": "administrative_assistant",
+            "conf": 0.33
+          },
+          {
+            "golden_id": "GOLD-0033",
+            "stratum": "S4_oot_candidates",
+            "ambiguity": "HYBRID",
+            "title": "現場儲備幹部",
+            "gold_l2": "process_engineer",
+            "pred_l2": "operations",
+            "conf": 0.179
+          },
+          {
+            "golden_id": "GOLD-0035",
+            "stratum": "S4_oot_candidates",
+            "ambiguity": "HYBRID",
+            "title": "[寵物好事/松山區八德門市]儲備幹部",
+            "gold_l2": "store_manager",
+            "pred_l2": "retail_associate",
+            "conf": 0.538
+          },
+          {
+            "golden_id": "GOLD-0045",
+            "stratum": "S2_new18_v4_roles",
+            "ambiguity": "CLEAR",
+            "title": "中壢保險同業轉任主管、經理、籌備處、處經理",
+            "gold_l2": "financial_services_broker",
+            "pred_l2": "sales",
+            "conf": 0.113
+          },
+          {
+            "golden_id": "GOLD-0047",
+            "stratum": "S5_cjk_weak_domains",
+            "ambiguity": "CLEAR",
+            "title": "【擴廠需求】固定日班 機台清潔 技術員 助理工程師 空調環境 (無經驗可)",
+            "gold_l2": "production_operator",
+            "pred_l2": "equipment_engineer",
+            "conf": 0.083
+          },
+          {
+            "golden_id": "GOLD-0050",
+            "stratum": "S6_ultra_long_jds",
+            "ambiguity": "HYBRID",
+            "title": "零售店商化副理 Retail Assistant Manager",
+            "gold_l2": "marketing",
+            "pred_l2": "store_manager",
+            "conf": 0.645
+          },
+          {
+            "golden_id": "GOLD-0053",
+            "stratum": "S5_cjk_weak_domains",
+            "ambiguity": "HYBRID",
+            "title": "資安技術顧問(Technical Consutant,熟高科技製造業)",
+            "gold_l2": "implementation_consultant",
+            "pred_l2": "security_engineer",
+            "conf": 0.297
+          },
+          {
+            "golden_id": "GOLD-0054",
+            "stratum": "S6_ultra_long_jds",
+            "ambiguity": "HYBRID",
+            "title": "Field Service Engineer-Taichung",
+            "gold_l2": "field_application_engineer",
+            "pred_l2": "equipment_engineer",
+            "conf": 0.803
+          },
+          {
+            "golden_id": "GOLD-0065",
+            "stratum": "S2_new18_v4_roles",
+            "ambiguity": "HYBRID",
+            "title": "工務人員",
+            "gold_l2": "mep_electrical_technician",
+            "pred_l2": "retail_associate",
+            "conf": 0.421
+          },
+          {
+            "golden_id": "GOLD-0070",
+            "stratum": "S7_negated_clauses",
+            "ambiguity": "HYBRID",
+            "title": "UI/UX Fullstack Engineer",
+            "gold_l2": "fullstack_engineer",
+            "pred_l2": "ui_designer",
+            "conf": 0.45
+          },
+          {
+            "golden_id": "GOLD-0075",
+            "stratum": "S3_hard_confusion",
+            "ambiguity": "HYBRID",
+            "title": "專業汽車美容人員 [技師/半技師@台南]",
+            "gold_l2": "automotive_maintenance_technician",
+            "pred_l2": "beauty_hair_specialist",
+            "conf": 0.818
+          },
+          {
+            "golden_id": "GOLD-0090",
+            "stratum": "S3_hard_confusion",
+            "ambiguity": "BORDERLINE_OOT",
+            "title": "咖啡吧台手-信義松勤店-正職人員",
+            "gold_l2": "food_service_worker",
+            "pred_l2": "retail_associate",
+            "conf": 0.599
+          }
+        ]
+      },
+      "skills_uniform_m045": {
+        "overall_strict": {
+          "p": 0.556,
+          "r": 0.3365,
+          "f1": 0.4192,
+          "exact_term_cat_f1": 0.3534
+        },
+        "overall_relaxed_iou50": {
+          "p": 0.6889,
+          "r": 0.4274,
+          "f1": 0.5275
+        },
+        "ascii_strict": {
+          "p": 0.6236,
+          "r": 0.4875,
+          "f1": 0.5472
+        },
+        "cjk_strict": {
+          "p": 0.4645,
+          "r": 0.2153,
+          "f1": 0.2942
+        },
+        "ascii_relaxed_iou50": {
+          "p": 0.7647,
+          "r": 0.6246,
+          "f1": 0.6876
+        },
+        "cjk_relaxed_iou50": {
+          "p": 0.5816,
+          "r": 0.2691,
+          "f1": 0.3679
+        },
+        "ultra_long_strict": {
+          "p": 0.587,
+          "r": 0.444,
+          "f1": 0.5056
+        },
+        "matched_assert_acc": 0.5881,
+        "weak_domains": {
+          "finance_legal": {
+            "p": 0.4211,
+            "r": 0.0304,
+            "f1": 0.0567
+          },
+          "healthcare_clinical": {
+            "p": 0.913,
+            "r": 0.3134,
+            "f1": 0.4667
+          },
+          "construction_mep": {
+            "p": 0.5652,
+            "r": 0.1262,
+            "f1": 0.2063
+          },
+          "business": {
+            "p": 0.5856,
+            "r": 0.1701,
+            "f1": 0.2637
+          }
+        },
+        "audit": {
+          "total_extracted": 1358,
+          "verbatim_hallucinations": 0,
+          "negated_gold_total": 11,
+          "negated_leaked": 1,
+          "negated_leak_rate": 0.0909
+        }
+      },
+      "skills_script_aware_dual": {
+        "overall_strict": {
+          "p": 0.5436,
+          "r": 0.3525,
+          "f1": 0.4277,
+          "exact_term_cat_f1": 0.3617
+        },
+        "overall_relaxed_iou50": {
+          "p": 0.6622,
+          "r": 0.4385,
+          "f1": 0.5276
+        },
+        "ascii_strict": {
+          "p": 0.6493,
+          "r": 0.4615,
+          "f1": 0.5395
+        },
+        "cjk_strict": {
+          "p": 0.443,
+          "r": 0.2651,
+          "f1": 0.3317
+        },
+        "ascii_relaxed_iou50": {
+          "p": 0.7742,
+          "r": 0.5766,
+          "f1": 0.6609
+        },
+        "cjk_relaxed_iou50": {
+          "p": 0.5499,
+          "r": 0.3277,
+          "f1": 0.4107
+        },
+        "ultra_long_strict": {
+          "p": 0.6025,
+          "r": 0.4194,
+          "f1": 0.4946
+        },
+        "matched_assert_acc": 0.6119,
+        "weak_domains": {
+          "finance_legal": {
+            "p": 0.48,
+            "r": 0.0456,
+            "f1": 0.0833
+          },
+          "healthcare_clinical": {
+            "p": 0.8214,
+            "r": 0.3433,
+            "f1": 0.4842
+          },
+          "construction_mep": {
+            "p": 0.5946,
+            "r": 0.2136,
+            "f1": 0.3143
+          },
+          "business": {
+            "p": 0.5743,
+            "r": 0.1862,
+            "f1": 0.2812
+          }
+        },
+        "audit": {
+          "total_extracted": 1455,
+          "verbatim_hallucinations": 0,
+          "negated_gold_total": 11,
+          "negated_leaked": 2,
+          "negated_leak_rate": 0.1818
+        }
+      }
+    }
+  },
+  "elapsed_sec": 817.5
+}

@@ -1,0 +1,42 @@
+{
+  "dataset_name": "XData Golden Human-Annotated Benchmark v1 (Blinded)",
+  "total_jds": 300,
+  "unique_unseen_companies": 300,
+  "iaa_double_annotate_count": 50,
+  "zero_leakage_verified": {
+    "company_overlap_with_v81_train_val_test": 0,
+    "job_id_overlap_with_v81_train_val_test": 0,
+    "simhash_5band_near_duplicates": 0,
+    "max_jds_per_company": 1
+  },
+  "by_stratum": {
+    "S4_oot_candidates": 40,
+    "S1_head_mid_roles": 75,
+    "S6_ultra_long_jds": 35,
+    "S2_new18_v4_roles": 45,
+    "S5_cjk_weak_domains": 45,
+    "S3_hard_confusion": 40,
+    "S7_negated_clauses": 20
+  },
+  "by_source": {
+    "104": 186,
+    "cake": 55,
+    "linkedin": 37,
+    "yourator": 5,
+    "taiwanjobs": 17
+  },
+  "length_stats_chars": {
+    "p50": 314,
+    "p90": 3511,
+    "ge_1800_count": 59,
+    "max": 10063
+  },
+  "bq_snapshot_table": "x-data-510511.x_core_jobs_dev.jobs_current__r20261119_063332_dedcec2b",
+  "blinded_files_local": [
+    "golden_eval/data/golden_v1_roles_to_annotate.csv",
+    "golden_eval/data/golden_v1_skills_to_annotate.csv",
+    "golden_eval/data/golden_v1_blind_master.jsonl",
+    "golden_eval/data/golden_v1_sampling_meta_LOCKED.json"
+  ],
+  "sha256_blind_master": "5bb1273f9ed019a330dd1f7643a7ba202e690bbcbc38299c5c0916f8e5d5d87a"
+}
