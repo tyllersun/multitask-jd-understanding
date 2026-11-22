@@ -14,7 +14,7 @@ import math
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from transformers import AutoModel
+from transformers import AutoConfig, AutoModel
 
 from model import SKILL_ASSERTIONS, SinusoidalRoPE
 from model_v7 import BandedSpanHeadV7, LatentZoneSalienceHead
@@ -23,34 +23,50 @@ from v8_taxonomy_v4 import SKILL_CATEGORIES_V8
 
 
 class RotaryCrossChunkFusionV9(nn.Module):
-    """2-layer Pre-LN Cross-Chunk Transformer with 1D RoPE over window positions (extrapolates to K > 4)."""
+    """2-layer Pre-LN Cross-Chunk Transformer with 1D RoPE over window positions (supports optional bottleneck)."""
 
-    def __init__(self, hidden_size: int = 384, num_heads: int = 6, num_layers: int = 2, use_chunk_rope: bool = True):
+    def __init__(
+        self,
+        hidden_size: int = 384,
+        num_heads: int = 6,
+        num_layers: int = 2,
+        use_chunk_rope: bool = True,
+        *,
+        bottleneck_dim: int | None = None,
+        ctx_gate_init: float = 0.0,
+    ):
         super().__init__()
         self.hidden_size = hidden_size
-        self.num_heads = num_heads
-        self.head_dim = hidden_size // num_heads
+        cc_dim = int(bottleneck_dim) if bottleneck_dim is not None else hidden_size
+        self.cc_dim = cc_dim
+        self.num_heads = max(4, cc_dim // 64) if bottleneck_dim is not None else num_heads
+        self.head_dim = cc_dim // self.num_heads
         self.use_chunk_rope = use_chunk_rope
+        if bottleneck_dim is not None:
+            self.in_proj = nn.Sequential(nn.LayerNorm(hidden_size), nn.Linear(hidden_size, cc_dim))
+            self.out_proj = nn.Linear(cc_dim, hidden_size)
+        else:
+            self.in_proj = None
+            self.out_proj = None
         self.chunk_rope = SinusoidalRoPE(self.head_dim)
         self.layers = nn.ModuleList([
             nn.ModuleDict({
-                'norm1': nn.LayerNorm(hidden_size),
-                'q': nn.Linear(hidden_size, hidden_size),
-                'k': nn.Linear(hidden_size, hidden_size),
-                'v': nn.Linear(hidden_size, hidden_size),
-                'o': nn.Linear(hidden_size, hidden_size),
-                'norm2': nn.LayerNorm(hidden_size),
+                'norm1': nn.LayerNorm(cc_dim),
+                'q': nn.Linear(cc_dim, cc_dim),
+                'k': nn.Linear(cc_dim, cc_dim),
+                'v': nn.Linear(cc_dim, cc_dim),
+                'o': nn.Linear(cc_dim, cc_dim),
+                'norm2': nn.LayerNorm(cc_dim),
                 'ffn': nn.Sequential(
-                    nn.Linear(hidden_size, hidden_size * 2),
+                    nn.Linear(cc_dim, cc_dim * 2),
                     nn.GELU(),
-                    nn.Linear(hidden_size * 2, hidden_size),
+                    nn.Linear(cc_dim * 2, cc_dim),
                 ),
             })
             for _ in range(num_layers)
         ])
-        self.final_norm = nn.LayerNorm(hidden_size)
-        # Zero-init residual gate for clean identity warm-start
-        self.ctx_gate = nn.Parameter(torch.zeros(hidden_size))
+        self.final_norm = nn.LayerNorm(cc_dim)
+        self.ctx_gate = nn.Parameter(torch.full((hidden_size,), float(ctx_gate_init)))
 
     def forward(
         self,
@@ -63,8 +79,11 @@ class RotaryCrossChunkFusionV9(nn.Module):
         attn_f = attention_mask.unsqueeze(-1).float()
         v_mean = (hf * attn_f).sum(dim=2) / attn_f.sum(dim=2).clamp(min=1.0)
         x = 0.5 * hf[:, :, 0, :] + 0.5 * v_mean  # (B, K, D)
+        if self.in_proj is not None:
+            x = self.in_proj(x)
 
         H, Dh = self.num_heads, self.head_dim
+        cc_dim = H * Dh
         safe_cm = torch.cat([torch.ones_like(chunk_mask[:, :1]), chunk_mask[:, 1:]], dim=1)
         cm_k = safe_cm[:, None, None, :] > 0
 
@@ -80,11 +99,13 @@ class RotaryCrossChunkFusionV9(nn.Module):
             scores = torch.matmul(q, k.transpose(-1, -2)) / math.sqrt(Dh)
             scores = scores.masked_fill(~cm_k, -1e4)
             weights = torch.softmax(scores, dim=-1)
-            attn_out = torch.matmul(weights, v).transpose(1, 2).reshape(B, K, D)
+            attn_out = torch.matmul(weights, v).transpose(1, 2).reshape(B, K, cc_dim)
             x = x + layer['o'](attn_out)
             x = x + layer['ffn'](layer['norm2'](x))
 
         c_global = self.final_norm(x)
+        if self.out_proj is not None:
+            c_global = self.out_proj(c_global)
         gate = torch.tanh(self.ctx_gate.float()).view(1, 1, 1, D)
         h_fused = hf + gate * c_global.unsqueeze(2)
         return h_fused * chunk_mask.float().view(B, K, 1, 1)
@@ -99,24 +120,28 @@ class ZoneGatedRoleHeadV9(nn.Module):
         num_l2: int = 81,
         num_l1: int = 16,
         num_oot_protos: int = 24,
+        *,
+        role_dim: int | None = None,
+        fusion_dropout: float = 0.1,
     ):
         super().__init__()
         self.hidden_size = hidden_size
+        self.role_dim = int(role_dim) if role_dim is not None else int(hidden_size)
         self.attn_scorer = nn.Linear(hidden_size, 2)
         self.chunk_scorer = nn.Linear(hidden_size, 1)
         self.salience_scale = nn.Parameter(torch.tensor(1.0))
         self.chunk_salience_scale = nn.Parameter(torch.tensor(1.0))
         in_dim = hidden_size * 4 + 1  # [v_title, v_body_0, v_body_1, v_chunk_gated, has_title]
         self.fusion = nn.Sequential(
-            nn.Linear(in_dim, hidden_size),
-            nn.LayerNorm(hidden_size),
+            nn.Linear(in_dim, self.role_dim),
+            nn.LayerNorm(self.role_dim),
             nn.GELU(),
-            nn.Dropout(0.1),
-            nn.Linear(hidden_size, hidden_size),
+            nn.Dropout(fusion_dropout),
+            nn.Linear(self.role_dim, self.role_dim),
         )
-        self.w_l2 = nn.Parameter(torch.randn(num_l2, hidden_size) * 0.05)
-        self.w_l1 = nn.Parameter(torch.randn(num_l1, hidden_size) * 0.05)
-        self.w_oot = nn.Parameter(torch.randn(num_oot_protos, hidden_size) * 0.05)
+        self.w_l2 = nn.Parameter(torch.randn(num_l2, self.role_dim) * 0.05)
+        self.w_l1 = nn.Parameter(torch.randn(num_l1, self.role_dim) * 0.05)
+        self.w_oot = nn.Parameter(torch.randn(num_oot_protos, self.role_dim) * 0.05)
         self.log_scale_l2 = nn.Parameter(torch.tensor(math.log(20.0)))
         self.log_scale_l1 = nn.Parameter(torch.tensor(math.log(16.0)))
 
@@ -192,24 +217,60 @@ class XDataUnifiedModelV9(nn.Module):
         num_oot_protos: int = 24,
         num_skill_cats: int = len(SKILL_CATEGORIES_V8),
         num_assertions: int = len(SKILL_ASSERTIONS),
+        *,
+        backbone_from_config: bool = False,
+        base_native: bool = False,
     ):
         super().__init__()
-        self.encoder = AutoModel.from_pretrained(backbone_name)
+        if backbone_from_config:
+            config = AutoConfig.from_pretrained(backbone_name, local_files_only=True)
+            self.encoder = AutoModel.from_config(config)
+        else:
+            self.encoder = AutoModel.from_pretrained(backbone_name)
         hidden = int(self.encoder.config.hidden_size)
         self.hidden_size = hidden
-        self.cross_chunk = RotaryCrossChunkFusionV9(hidden_size=hidden, num_heads=6, num_layers=2)
-        self.zone_head = LatentZoneSalienceHead(hidden_size=hidden, num_zones=NUM_LATENT_ZONES)
-        self.role_head = ZoneGatedRoleHeadV9(
-            hidden_size=hidden,
-            num_l2=num_l2,
-            num_l1=num_l1,
-            num_oot_protos=num_oot_protos,
-        )
-        self.span_head = BandedSpanHeadV7(
-            hidden_size=hidden,
-            num_cats=num_skill_cats,
-            num_asserts=num_assertions,
-        )
+        if base_native:
+            cc_bn = 256 if hidden > 512 else None
+            self.cross_chunk = RotaryCrossChunkFusionV9(
+                hidden_size=hidden,
+                num_heads=(max(4, cc_bn // 64) if cc_bn else max(6, hidden // 64)),
+                num_layers=2,
+                bottleneck_dim=cc_bn,
+                ctx_gate_init=0.10,
+            )
+            self.zone_head = LatentZoneSalienceHead(hidden_size=hidden, num_zones=NUM_LATENT_ZONES)
+            self.role_head = ZoneGatedRoleHeadV9(
+                hidden_size=hidden,
+                num_l2=num_l2,
+                num_l1=num_l1,
+                num_oot_protos=num_oot_protos,
+                role_dim=min(512, hidden),
+                fusion_dropout=0.20,
+            )
+            self.span_head = BandedSpanHeadV7(
+                hidden_size=hidden,
+                num_cats=num_skill_cats,
+                num_asserts=num_assertions,
+                gp_dim=(96 if hidden > 512 else 64),
+                span_hidden=(384 if hidden > 512 else 256),
+                aux_dim=(64 if hidden > 512 else 32),
+                span_dropout=0.15,
+                norm_aux=True,
+            )
+        else:
+            self.cross_chunk = RotaryCrossChunkFusionV9(hidden_size=hidden, num_heads=max(6, hidden // 64), num_layers=2)
+            self.zone_head = LatentZoneSalienceHead(hidden_size=hidden, num_zones=NUM_LATENT_ZONES)
+            self.role_head = ZoneGatedRoleHeadV9(
+                hidden_size=hidden,
+                num_l2=num_l2,
+                num_l1=num_l1,
+                num_oot_protos=num_oot_protos,
+            )
+            self.span_head = BandedSpanHeadV7(
+                hidden_size=hidden,
+                num_cats=num_skill_cats,
+                num_asserts=num_assertions,
+            )
 
     def encode_windows(
         self,
@@ -222,6 +283,23 @@ class XDataUnifiedModelV9(nn.Module):
             input_ids=input_ids.reshape(B * K, L),
             attention_mask=attention_mask.reshape(B * K, L),
         ).last_hidden_state.reshape(B, K, L, -1)
+        h_fused = self.cross_chunk(h_local, attention_mask, chunk_mask)
+        zone_logits = self.zone_head(h_fused)
+        return h_fused, zone_logits
+
+    def encode_windows_frozen_encoder(
+        self,
+        input_ids: torch.Tensor,
+        attention_mask: torch.Tensor,
+        chunk_mask: torch.Tensor,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Run frozen backbone in no_grad while keeping CrossChunk + ZoneHead trainable for LP-FT warmup."""
+        B, K, L = input_ids.shape
+        with torch.no_grad():
+            h_local = self.encoder(
+                input_ids=input_ids.reshape(B * K, L),
+                attention_mask=attention_mask.reshape(B * K, L),
+            ).last_hidden_state.reshape(B, K, L, -1).detach()
         h_fused = self.cross_chunk(h_local, attention_mask, chunk_mask)
         zone_logits = self.zone_head(h_fused)
         return h_fused, zone_logits
