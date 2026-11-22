@@ -16,6 +16,7 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass
 import json
+import os
 from pathlib import Path
 import random
 import re
@@ -24,12 +25,54 @@ import sys
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-PIPELINES_ROOT = ROOT.parent / 'xdata-pipelines'
-for p in (str(PIPELINES_ROOT), str(ROOT)):
+_SRC_DIR = ROOT / 'src'
+PIPELINES_ROOT = (
+    Path(os.environ['XDATA_PIPELINES_ROOT']).resolve()
+    if os.environ.get('XDATA_PIPELINES_ROOT')
+    else next(
+        (d / 'xdata-pipelines' for d in (ROOT, *ROOT.parents) if (d / 'xdata-pipelines').is_dir()),
+        ROOT.parent / 'xdata-pipelines',
+    )
+)
+for p in (str(PIPELINES_ROOT), *([str(_SRC_DIR)] if _SRC_DIR.is_dir() else []), str(ROOT)):
     if p not in sys.path:
         sys.path.insert(0, p)
 
-from build_v8_datasets import _bands, _simhash64
+try:
+    from build_v8_datasets import _bands, _simhash64
+except ImportError:
+    import hashlib
+
+    _WS_PUNCT = re.compile(r'[\s\W_]+', re.UNICODE)
+
+    def _simhash64(text: str) -> int:
+        clean = _WS_PUNCT.sub('', (text or '').strip().lower())
+        if len(clean) < 20:
+            return int(hashlib.md5(clean.encode()).hexdigest()[:16], 16)
+        v = [0] * 64
+        grams = Counter(clean[i:i + 4] for i in range(len(clean) - 3))
+        for gram, count in grams.items():
+            h = int.from_bytes(hashlib.blake2b(gram.encode(), digest_size=8).digest(), 'big')
+            for b in range(64):
+                v[b] += count if (h >> b) & 1 else -count
+        out = 0
+        for b in range(64):
+            if v[b] > 0:
+                out |= (1 << b)
+        return out
+
+    def _bands(value: int, max_hamming: int = 4):
+        shift = 0
+        bands = max_hamming + 1
+        for band in range(bands):
+            width = 64 // bands + (band < 64 % bands)
+            yield band, (value >> shift) & ((1 << width) - 1)
+            shift += width
+
+VALID_TEACHER_SOURCES = ('gemini_decision_1', 'dreaming_audit', 'human_golden_correction')
+VALID_TEACHER_TIERS = ('GOLD_HUMAN', 'SILVER_VERIFIED')
+EXCLUDED_SUPERVISION_TIERS = ('QF_QUARANTINE', 'GREEN_AUTO', 'SELF_PRED_EXCLUDED', 'SILVER_DISAGREE_OR_SPARSE')
+_CJK_SUFFIX_NOISE_RE = re.compile(r'[\u4e00-\u9fff]+(?:能力|經驗|技巧|知識)$')
 
 
 def norm_company(name: str | None) -> str:
@@ -43,6 +86,79 @@ def norm_company(name: str | None) -> str:
 class PromotionGateResult:
     passed: bool
     checks: dict[str, dict]
+
+
+def passes_skill_density_and_suffix_audit(rec: dict) -> bool:
+    """Reject sparse long-JD teacher skill labels and noisy CJK trailing-suffix spans (Silver-Poison Guard)."""
+    body = str(rec.get('body') or '')
+    body_len = len(body)
+    tr = rec.get('teacher_resolution') or {}
+    raw_skills = rec.get('teacher_skills')
+    if raw_skills is None:
+        raw_skills = rec.get('skills')
+    if raw_skills is None:
+        raw_skills = tr.get('skills')
+
+    if isinstance(raw_skills, list):
+        pos_terms = [
+            str(s.get('term') or '').strip()
+            for s in raw_skills
+            if isinstance(s, dict) and s.get('assertion') != 'negated' and str(s.get('term') or '').strip()
+        ]
+        if not pos_terms:
+            return False
+        if body_len >= 300 and len(pos_terms) < 5:
+            return False
+        cjk_terms = [t for t in pos_terms if any('\u4e00' <= ch <= '\u9fff' for ch in t)]
+        if cjk_terms:
+            noisy = sum(1 for t in cjk_terms if _CJK_SUFFIX_NOISE_RE.search(t))
+            if (noisy / len(cjk_terms)) > 0.02:
+                return False
+        return True
+
+    cnt_raw = tr.get('extracted_skill_count', rec.get('extracted_skill_count'))
+    if cnt_raw is None:
+        return False
+    cnt = int(cnt_raw)
+    if body_len >= 300:
+        return cnt >= 5
+    return cnt >= 2
+
+
+def compute_eligible_heads_mask(rec: dict) -> dict[str, bool]:
+    """Compute per-head training supervision masks to protect skill recall from LLM under-labeling."""
+    tier = str(rec.get('supervision_tier') or '')
+    src = str(rec.get('label_source') or '')
+    if tier == 'GOLD_HUMAN' or src == 'human_golden_correction':
+        return {
+            'role_supervise': True,
+            'tier1_supervise': True,
+            'skill_pos_supervise': True,
+            'skill_neg_supervise': True,
+        }
+    if tier in EXCLUDED_SUPERVISION_TIERS:
+        return {
+            'role_supervise': False,
+            'tier1_supervise': False,
+            'skill_pos_supervise': False,
+            'skill_neg_supervise': False,
+        }
+    if tier == 'SILVER_VERIFIED' or src in ('gemini_decision_1', 'dreaming_audit'):
+        tr = rec.get('teacher_resolution') or {}
+        has_role = bool(rec.get('teacher_role_id') or tr.get('teacher_l2'))
+        has_tier1 = bool(rec.get('has_tier1_teacher', True) or tr.get('tier1_verified'))
+        return {
+            'role_supervise': has_role,
+            'tier1_supervise': has_tier1,
+            'skill_pos_supervise': passes_skill_density_and_suffix_audit(rec),
+            'skill_neg_supervise': True,
+        }
+    return {
+        'role_supervise': False,
+        'tier1_supervise': False,
+        'skill_pos_supervise': False,
+        'skill_neg_supervise': False,
+    }
 
 
 class ActiveLearningFlywheel:
@@ -93,6 +209,45 @@ class ActiveLearningFlywheel:
         disagree_bonus = 0.25 if (rec.get('teacher_role_id') and rec.get('local_pred_role') and rec['teacher_role_id'] != rec['local_pred_role']) else 0.0
         return round(0.50 * margin_unc + 0.25 * oot_border + 0.25 * tail_bonus + disagree_bonus, 6)
 
+    def score_multitask_candidate(self, rec: dict) -> float:
+        """Multi-task composite AL score combining Role, Industry, OOT Energy, Hybrid/Tier1, Tail, CJK & Disagreement."""
+        loc = rec.get('local_predictions') or {}
+        al = rec.get('al_uncertainty') or {}
+        tr = rec.get('teacher_resolution') or {}
+
+        p_top1 = float(loc.get('p_top1', rec.get('local_p_top1', 0.5)))
+        p_top2 = float(loc.get('p_top2', rec.get('local_p_top2', 0.0)))
+        p_oot = float(loc.get('oot_energy_norm', rec.get('local_p_oot', 0.0)))
+        pred_role = str(loc.get('pred_l2') or rec.get('local_pred_role') or tr.get('teacher_l2') or rec.get('teacher_role_id') or 'unknown')
+
+        role_margin_unc = float(al.get('role_margin_unc', max(0.0, min(1.0, 1.0 - (p_top1 - p_top2)))))
+        ind_unc = float(al.get('ind_unc', rec.get('ind_unc', 0.0)))
+        oot_border = float(al.get('oot_border', max(0.0, min(1.0, 1.0 - abs(p_oot - p_top1)))))
+        if 'hyb_mgr_sen_unc' in al:
+            hms_unc = float(al['hyb_mgr_sen_unc'])
+        else:
+            hyb_b = float(al.get('hyb_border', 0.0))
+            ms_u = float(al.get('mgr_sen_unc', 0.0))
+            hms_unc = 0.5 * (hyb_b + ms_u) if ('hyb_border' in al and 'mgr_sen_unc' in al) else max(hyb_b, ms_u)
+        cjk_grey_density = float(al.get('cjk_grey_density', min(1.0, float(al.get('cjk_grey_spans', 0)) / 4.0)))
+        cnt = max(1, self.existing_train_counts.get(pred_role, 0))
+        tail_bonus = min(1.0, 10.0 / np.sqrt(cnt))
+
+        tr_role = tr.get('teacher_l2') or rec.get('teacher_role_id')
+        loc_role = loc.get('pred_l2') or rec.get('local_pred_role')
+        disagreed = bool(tr.get('local_teacher_disagreed') or (tr_role and loc_role and tr_role != loc_role))
+
+        score = (
+            0.25 * max(0.0, min(1.0, role_margin_unc))
+            + 0.18 * max(0.0, min(1.0, ind_unc))
+            + 0.15 * max(0.0, min(1.0, oot_border))
+            + 0.12 * max(0.0, min(1.0, hms_unc))
+            + 0.15 * tail_bonus
+            + 0.15 * max(0.0, min(1.0, cjk_grey_density))
+            + (0.25 if disagreed else 0.0)
+        )
+        return round(float(score), 6)
+
     def select_cycle_batch(self, quarantine_candidates: list[dict], budget_n: int = 500) -> tuple[list[dict], dict]:
         """Select up to budget_n verified, non-leaking, diverse teacher-labeled records."""
         dropped = Counter()
@@ -100,7 +255,8 @@ class ActiveLearningFlywheel:
         for rec in quarantine_candidates:
             # 1. Strict teacher-only supervision (never self-trained green predictions!)
             src = str(rec.get('label_source') or '')
-            if src not in ('gemini_decision_1', 'dreaming_audit', 'human_golden_correction'):
+            tier = str(rec.get('supervision_tier') or '')
+            if tier in EXCLUDED_SUPERVISION_TIERS or (src not in VALID_TEACHER_SOURCES and tier not in VALID_TEACHER_TIERS):
                 dropped['non_teacher_source'] += 1
                 continue
             # 2. Immutable holdout company guard
@@ -108,7 +264,8 @@ class ActiveLearningFlywheel:
             if co and co in self.locked_holdout_companies:
                 dropped['locked_holdout_company'] += 1
                 continue
-            scored.append((self.score_candidate(rec), co, rec))
+            score = self.score_multitask_candidate(rec) if ('al_uncertainty' in rec or 'supervision_tier' in rec) else self.score_candidate(rec)
+            scored.append((score, co, rec))
 
         scored.sort(key=lambda x: -x[0])
         selected: list[dict] = []
@@ -128,6 +285,8 @@ class ActiveLearningFlywheel:
                 co_counts[co] += 1
             out_rec = dict(rec)
             out_rec['al_acquisition_score'] = score
+            if 'eligible_heads_mask' not in out_rec or out_rec.get('supervision_tier') == 'SILVER_VERIFIED':
+                out_rec['eligible_heads_mask'] = compute_eligible_heads_mask(out_rec)
             selected.append(out_rec)
             if len(selected) >= budget_n:
                 break
@@ -139,6 +298,134 @@ class ActiveLearningFlywheel:
             'dropped_reasons': dict(dropped),
         }
         return selected, stats
+
+    def partition_sidecar_supervision(
+        self,
+        records: list[dict],
+        *,
+        auto_budget_n: int = 2000,
+        human_budget_n: int = 200,
+        z_doc_cosine_threshold: float = 0.92,
+    ) -> dict:
+        """Partition AL sidecar ledger records into Auto-Distill Train, Human Review Queue, and QF Anomaly Pool."""
+        dropped = Counter()
+        distill_pool: list[tuple[float, str, dict]] = []
+        review_pool: list[tuple[float, str, dict]] = []
+        qf_pool: list[tuple[str, dict]] = []
+
+        for rec in records:
+            co = norm_company(rec.get('company_name') or rec.get('company_name_norm'))
+            if co and co in self.locked_holdout_companies:
+                dropped['locked_holdout_company'] += 1
+                continue
+
+            tier = str(rec.get('supervision_tier') or '')
+            src = str(rec.get('label_source') or '')
+            tr = rec.get('teacher_resolution') or {}
+            loc = rec.get('local_predictions') or {}
+
+            if tier in ('GREEN_AUTO', 'SELF_PRED_EXCLUDED') or src == 'local_green':
+                dropped['green_self_excluded'] += 1
+                continue
+
+            if tier == 'QF_QUARANTINE':
+                qf_pool.append((co, dict(rec)))
+                continue
+
+            score = self.score_multitask_candidate(rec)
+            is_disagreed = bool(tr.get('local_teacher_disagreed'))
+            is_other_role = (tr.get('teacher_l2') == 'other' or rec.get('teacher_role_id') == 'other')
+            body_len = len(str(rec.get('body') or ''))
+            ext_cnt = int(tr.get('extracted_skill_count', rec.get('extracted_skill_count', 999)))
+            is_sparse_long = body_len >= 300 and ext_cnt <= 2
+
+            if tier == 'SILVER_DISAGREE_OR_SPARSE' or is_disagreed or is_other_role or is_sparse_long:
+                enriched = dict(rec)
+                enriched['al_acquisition_score'] = score
+                review_pool.append((score, co, enriched))
+            elif tier in VALID_TEACHER_TIERS or src in VALID_TEACHER_SOURCES:
+                enriched = dict(rec)
+                enriched['al_acquisition_score'] = score
+                enriched['eligible_heads_mask'] = compute_eligible_heads_mask(enriched)
+                distill_pool.append((score, co, enriched))
+            else:
+                dropped['unknown_supervision_tier'] += 1
+
+        auto_distill_train: list[dict] = []
+        co_counts_auto = Counter()
+        for score, co, rec in sorted(distill_pool, key=lambda x: -x[0]):
+            if co and co_counts_auto[co] >= self.max_per_company:
+                dropped['company_diversity_cap'] += 1
+                continue
+            text = f"{rec.get('title') or ''}\n{rec.get('body') or ''}"
+            is_dup, h = self._is_near_dup(text)
+            if is_dup:
+                dropped['simhash_near_dup'] += 1
+                continue
+            self._register_simhash(h)
+            if co:
+                co_counts_auto[co] += 1
+            auto_distill_train.append(rec)
+            if len(auto_distill_train) >= auto_budget_n:
+                break
+
+        human_review_queue: list[dict] = []
+        co_counts_rev = Counter()
+        selected_vecs: list[np.ndarray] = []
+        for score, co, rec in sorted(review_pool, key=lambda x: -x[0]):
+            if co and co_counts_rev[co] >= self.max_per_company:
+                dropped['company_diversity_cap'] += 1
+                continue
+            text = f"{rec.get('title') or ''}\n{rec.get('body') or ''}"
+            is_dup, h = self._is_near_dup(text)
+            if is_dup:
+                dropped['simhash_near_dup'] += 1
+                continue
+            vec_raw = rec.get('z_doc') or (loc.get('z_doc') if isinstance(loc, dict) else None)
+            vec_norm: np.ndarray | None = None
+            if isinstance(vec_raw, (list, tuple, np.ndarray)) and len(vec_raw) > 0:
+                v = np.asarray(vec_raw, dtype=np.float32)
+                nrm = float(np.linalg.norm(v))
+                if nrm > 1e-6:
+                    vec_norm = v / nrm
+                    if selected_vecs and max(float(np.dot(vec_norm, prev)) for prev in selected_vecs) > z_doc_cosine_threshold:
+                        dropped['z_doc_redundant'] += 1
+                        continue
+            self._register_simhash(h)
+            if co:
+                co_counts_rev[co] += 1
+            if vec_norm is not None:
+                selected_vecs.append(vec_norm)
+            human_review_queue.append(rec)
+            if len(human_review_queue) >= human_budget_n:
+                break
+
+        qf_anomaly_pool: list[dict] = []
+        co_counts_qf = Counter()
+        for co, rec in qf_pool:
+            if co and co_counts_qf[co] >= self.max_per_company:
+                continue
+            text = f"{rec.get('title') or ''}\n{rec.get('body') or ''}"
+            is_dup, h = self._is_near_dup(text)
+            if is_dup:
+                continue
+            self._register_simhash(h)
+            if co:
+                co_counts_qf[co] += 1
+            qf_anomaly_pool.append(rec)
+
+        return {
+            'auto_distill_train': auto_distill_train,
+            'human_review_queue': human_review_queue,
+            'qf_anomaly_pool': qf_anomaly_pool,
+            'stats': {
+                'input_records': len(records),
+                'auto_distill_count': len(auto_distill_train),
+                'human_review_count': len(human_review_queue),
+                'qf_anomaly_count': len(qf_anomaly_pool),
+                'dropped_reasons': dict(dropped),
+            },
+        }
 
     @staticmethod
     def build_replay_training_mix(
@@ -219,5 +506,40 @@ def verify_six_gate_promotion(prod_metrics: dict, cand_metrics: dict) -> Promoti
             'rule': 'cand <= prod + 0.005',
             'pass': cand_metrics['ece'] <= prod_metrics['ece'] + 0.005,
         },
+    }
+    return PromotionGateResult(passed=all(c['pass'] for c in checks.values()), checks=checks)
+
+
+def verify_eight_gate_promotion(
+    prod_metrics: dict,
+    cand_metrics: dict,
+    *,
+    max_p95_ms: float = 120.0,
+) -> PromotionGateResult:
+    """Automated 8-Gate Canary Promotion Contract adding Tier-1 non-regression & hallucination/latency checks."""
+    base = verify_six_gate_promotion(prod_metrics, cand_metrics)
+    checks = dict(base.checks)
+
+    tier1_keys = ('industry_mf1', 'seniority_mf1', 'manager_mf1', 'ai_mf1', 'hybrid_set_f1')
+    tier1_deltas = {}
+    tier1_pass = True
+    for k in tier1_keys:
+        if k in prod_metrics and k in cand_metrics:
+            ok = float(cand_metrics[k]) >= float(prod_metrics[k]) - 0.005
+            tier1_deltas[k] = {'prod': prod_metrics[k], 'cand': cand_metrics[k], 'pass': ok}
+            tier1_pass = tier1_pass and ok
+    checks['gate7_tier1_non_regression'] = {
+        'details': tier1_deltas,
+        'rule': 'all present Tier-1 MF1/Set-F1 >= prod - 0.005',
+        'pass': tier1_pass,
+    }
+
+    halluc = int(cand_metrics.get('verbatim_hallucinations', 0))
+    p95_ms = float(cand_metrics.get('cpu_p95_ms', 0.0))
+    checks['gate8_hallucination_and_latency'] = {
+        'verbatim_hallucinations': halluc,
+        'cpu_p95_ms': p95_ms,
+        'rule': f'hallucinations == 0 AND cpu_p95_ms <= {max_p95_ms}',
+        'pass': halluc == 0 and p95_ms <= max_p95_ms,
     }
     return PromotionGateResult(passed=all(c['pass'] for c in checks.values()), checks=checks)

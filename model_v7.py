@@ -161,11 +161,18 @@ class BandedSpanHeadV7(nn.Module):
         num_cats: int = len(SKILL_CATEGORIES),
         num_asserts: int = len(SKILL_ASSERTIONS),
         max_width: int = MAX_SPAN_WIDTH_V7,
+        *,
+        gp_dim: int = 64,
+        span_hidden: int = 256,
+        aux_dim: int = 32,
+        span_dropout: float = 0.1,
+        norm_aux: bool = False,
     ):
         super().__init__()
         self.hidden_size = hidden_size
         self.max_width = max_width
-        self.gp_dim = 64
+        self.gp_dim = int(gp_dim)
+        self.span_hidden = int(span_hidden)
 
         self.bio_head = nn.Linear(hidden_size, 3)
         self.q_proj = nn.Linear(hidden_size, self.gp_dim)
@@ -173,18 +180,26 @@ class BandedSpanHeadV7(nn.Module):
         self.rope = SinusoidalRoPE(self.gp_dim)
         self.invalid_zone_pen = nn.Parameter(torch.tensor(1.5))
 
-        self.width_emb = nn.Embedding(max_width, 32)
-        self.latent_zone_proj = nn.Linear(NUM_LATENT_ZONES * 2, 32)
-        span_in_dim = hidden_size * 5 + 32 + 32  # 1984, matches v6 span_mlp input dim
-        self.span_mlp = nn.Sequential(
-            nn.Linear(span_in_dim, 256),
-            nn.GELU(),
-            nn.LayerNorm(256),
-            nn.Dropout(0.1),
+        self.width_emb = nn.Embedding(max_width, aux_dim)
+        self.width_norm = nn.LayerNorm(aux_dim) if norm_aux else nn.Identity()
+        self.latent_zone_proj = (
+            nn.Sequential(
+                nn.Linear(NUM_LATENT_ZONES * 2, aux_dim),
+                nn.LayerNorm(aux_dim),
+                nn.GELU(),
+            )
+            if norm_aux else nn.Linear(NUM_LATENT_ZONES * 2, aux_dim)
         )
-        self.cat_weight = nn.Parameter(torch.randn(num_cats, 256) * 0.05)
+        span_in_dim = hidden_size * 5 + aux_dim * 2
+        self.span_mlp = nn.Sequential(
+            nn.Linear(span_in_dim, self.span_hidden),
+            nn.GELU(),
+            nn.LayerNorm(self.span_hidden),
+            nn.Dropout(span_dropout),
+        )
+        self.cat_weight = nn.Parameter(torch.randn(num_cats, self.span_hidden) * 0.05)
         self.cat_log_scale = nn.Parameter(torch.tensor(math.log(16.0)))
-        self.assert_head = nn.Linear(256, num_asserts)
+        self.assert_head = nn.Linear(self.span_hidden, num_asserts)
 
     def forward_proposal(
         self,
@@ -238,6 +253,8 @@ class BandedSpanHeadV7(nn.Module):
         b_idx: torch.Tensor,
         s_idx: torch.Tensor,
         e_idx: torch.Tensor,
+        *,
+        attn_flat: torch.Tensor | None = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         hf = h_flat.float()
         zp = torch.softmax(zone_logits_flat.float(), dim=-1)
@@ -245,27 +262,41 @@ class BandedSpanHeadV7(nn.Module):
 
         h_s = hf[b_idx, s_idx]
         h_e = hf[b_idx, e_idx]
-        cumsum_h = torch.cat([torch.zeros((N, 1, D), device=hf.device, dtype=torch.float32), hf.cumsum(dim=1)], dim=1)
-        cumsum_z = torch.cat([torch.zeros((N, 1, NUM_LATENT_ZONES), device=hf.device, dtype=torch.float32), zp.cumsum(dim=1)], dim=1)
+        if attn_flat is not None:
+            m_f = (attn_flat > 0).float()
+            hf_m = hf * m_f.unsqueeze(-1)
+            zp_m = zp * m_f.unsqueeze(-1)
+            cumsum_m = torch.cat([torch.zeros((N, 1), device=hf.device, dtype=torch.float32), m_f.cumsum(dim=1)], dim=1)
+            cumsum_h = torch.cat([torch.zeros((N, 1, D), device=hf.device, dtype=torch.float32), hf_m.cumsum(dim=1)], dim=1)
+            cumsum_z = torch.cat([torch.zeros((N, 1, NUM_LATENT_ZONES), device=hf.device, dtype=torch.float32), zp_m.cumsum(dim=1)], dim=1)
 
-        lengths = (e_idx - s_idx + 1).clamp(min=1).unsqueeze(-1).float()
+            def _seg_den(a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
+                return (cumsum_m[b_idx, b] - cumsum_m[b_idx, a]).clamp(min=1.0).unsqueeze(-1)
+        else:
+            cumsum_h = torch.cat([torch.zeros((N, 1, D), device=hf.device, dtype=torch.float32), hf.cumsum(dim=1)], dim=1)
+            cumsum_z = torch.cat([torch.zeros((N, 1, NUM_LATENT_ZONES), device=hf.device, dtype=torch.float32), zp.cumsum(dim=1)], dim=1)
+
+            def _seg_den(a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
+                return (b - a).clamp(min=1).unsqueeze(-1).float()
+
+        lengths = _seg_den(s_idx, e_idx + 1)
         h_mean = (cumsum_h[b_idx, e_idx + 1] - cumsum_h[b_idx, s_idx]) / lengths
         z_span = (cumsum_z[b_idx, e_idx + 1] - cumsum_z[b_idx, s_idx]) / lengths
 
         left_s = (s_idx - 6).clamp(min=0)
         left_e = s_idx
-        h_left = (cumsum_h[b_idx, left_e] - cumsum_h[b_idx, left_s]) / (left_e - left_s).clamp(min=1).unsqueeze(-1).float()
+        h_left = (cumsum_h[b_idx, left_e] - cumsum_h[b_idx, left_s]) / _seg_den(left_s, left_e)
 
         right_s = (e_idx + 1).clamp(max=L)
         right_e = (e_idx + 7).clamp(max=L)
-        h_right = (cumsum_h[b_idx, right_e] - cumsum_h[b_idx, right_s]) / (right_e - right_s).clamp(min=1).unsqueeze(-1).float()
+        h_right = (cumsum_h[b_idx, right_e] - cumsum_h[b_idx, right_s]) / _seg_den(right_s, right_e)
 
         ctx_s = (s_idx - 6).clamp(min=0)
         ctx_e = (e_idx + 7).clamp(max=L)
-        z_clause = (cumsum_z[b_idx, ctx_e] - cumsum_z[b_idx, ctx_s]) / (ctx_e - ctx_s).clamp(min=1).unsqueeze(-1).float()
+        z_clause = (cumsum_z[b_idx, ctx_e] - cumsum_z[b_idx, ctx_s]) / _seg_den(ctx_s, ctx_e)
 
         widths = (e_idx - s_idx).clamp(min=0, max=self.max_width - 1)
-        w_emb = self.width_emb(widths).float()
+        w_emb = self.width_norm(self.width_emb(widths).float())
         lz_emb = self.latent_zone_proj(torch.cat([z_span, z_clause], dim=-1))
 
         feat = self.span_mlp(torch.cat([h_s, h_e, h_mean, h_left, h_right, w_emb, lz_emb], dim=-1))
