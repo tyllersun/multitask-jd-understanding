@@ -13,14 +13,14 @@ Implements the complete closed-loop data & model iteration cycle for XData:
 """
 from __future__ import annotations
 
-from collections import Counter
-from dataclasses import dataclass
-import json
+import hashlib
 import os
-from pathlib import Path
 import random
 import re
 import sys
+from collections import Counter
+from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 
@@ -69,10 +69,96 @@ except ImportError:
             yield band, (value >> shift) & ((1 << width) - 1)
             shift += width
 
-VALID_TEACHER_SOURCES = ('gemini_decision_1', 'dreaming_audit', 'human_golden_correction')
-VALID_TEACHER_TIERS = ('GOLD_HUMAN', 'SILVER_VERIFIED')
-EXCLUDED_SUPERVISION_TIERS = ('QF_QUARANTINE', 'GREEN_AUTO', 'SELF_PRED_EXCLUDED', 'SILVER_DISAGREE_OR_SPARSE')
+VALID_TEACHER_SOURCES = (
+    'gemini_decision_1',
+    'dreaming_audit',
+    'human_golden_correction',
+    'gemini_decisions',
+    'gemini_batch',
+    'human_audit',
+)
+VALID_TEACHER_TIERS = ('GOLD_HUMAN', 'SILVER_VERIFIED', 'silver_teacher')
+EXCLUDED_SUPERVISION_TIERS = (
+    'QF_QUARANTINE',
+    'GREEN_AUTO',
+    'SELF_PRED_EXCLUDED',
+    'SILVER_DISAGREE_OR_SPARSE',
+    'quarantine_audit',
+    'local_self_unverified',
+)
+_LIVE_TIER_MAP = {
+    'quarantine_audit': 'QF_QUARANTINE',
+    'local_self_unverified': 'local_self_unverified',
+    'high_value_correction': 'SILVER_DISAGREE_OR_SPARSE',
+    'silver_teacher': 'SILVER_VERIFIED',
+}
 _CJK_SUFFIX_NOISE_RE = re.compile(r'[\u4e00-\u9fff]+(?:能力|經驗|技巧|知識)$')
+
+
+def _normalize_sidecar_record(rec: dict) -> dict:
+    """Adapt live V9.7 ALSidecarLedger lowercase records to unified flywheel fields without mutating caller input."""
+    if not isinstance(rec, dict):
+        return {}
+    out = dict(rec)
+    raw_tier = str(rec.get('supervision_tier') or '')
+    if raw_tier in _LIVE_TIER_MAP:
+        out['supervision_tier'] = _LIVE_TIER_MAP[raw_tier]
+    if not out.get('label_source') and rec.get('teacher_source'):
+        out['label_source'] = rec.get('teacher_source')
+
+    lp = rec.get('local_pred') if isinstance(rec.get('local_pred'), dict) else None
+    if lp is not None and 'local_predictions' not in out:
+        p_top1 = float(lp.get('l2_confidence', lp.get('confidence', 0.5)))
+        margin = float(lp.get('margin', 0.0))
+        hyb_osr = lp.get('hybrid_osr') if isinstance(lp.get('hybrid_osr'), dict) else {}
+        out['local_predictions'] = {
+            'pred_l2': lp.get('role_id'),
+            'p_top1': p_top1,
+            'p_top2': max(0.0, p_top1 - margin),
+            'oot_energy_norm': float(hyb_osr.get('osr_risk', lp.get('oot_prob', 0.0))),
+            'z_doc': lp.get('z_doc'),
+        }
+
+    ta = rec.get('teacher_answers') if isinstance(rec.get('teacher_answers'), dict) else None
+    if ta is not None and 'teacher_resolution' not in out:
+        r_info = ta.get('role') if isinstance(ta.get('role'), dict) else {}
+        tr_norm = {
+            'teacher_l2': r_info.get('answer'),
+            'local_teacher_disagreed': bool(rec.get('teacher_disagreed')),
+            'tier1_verified': any(
+                k in ta
+                for k in ('seniority_level', 'is_people_manager', 'secondary_role', 'industry', 'ai_adoption')
+            ),
+        }
+        if isinstance(rec.get('teacher_skills'), list):
+            tr_norm['extracted_skill_count'] = sum(
+                1
+                for s in rec['teacher_skills']
+                if isinstance(s, dict) and s.get('assertion') != 'negated' and str(s.get('term') or '').strip()
+            )
+        out['teacher_resolution'] = tr_norm
+
+    if 'al_uncertainty' not in out and (
+        lp is not None or 'al_composite_score' in rec or 'acl_priority_score' in rec
+    ):
+        lp_d = lp or {}
+        t1 = lp_d.get('tier1') if isinstance(lp_d.get('tier1'), dict) else {}
+        hyb_osr = lp_d.get('hybrid_osr') if isinstance(lp_d.get('hybrid_osr'), dict) else {}
+        grey = lp_d.get('grey_spans') or ()
+        margin = lp_d.get('margin')
+        role_unc = (
+            max(0.0, min(1.0, 1.0 - float(margin)))
+            if margin is not None
+            else float(rec.get('acl_priority_score', rec.get('al_composite_score', 0.0)))
+        )
+        out['al_uncertainty'] = {
+            'role_margin_unc': role_unc,
+            'ind_unc': float(t1.get('industry_entropy', 0.0)),
+            'oot_border': float(hyb_osr.get('osr_risk', lp_d.get('oot_prob', 0.0))),
+            'hyb_mgr_sen_unc': float(t1.get('al_tier1_entropy', 0.0)),
+            'cjk_grey_spans': len(grey),
+        }
+    return out
 
 
 def norm_company(name: str | None) -> str:
@@ -127,9 +213,10 @@ def passes_skill_density_and_suffix_audit(rec: dict) -> bool:
 
 def compute_eligible_heads_mask(rec: dict) -> dict[str, bool]:
     """Compute per-head training supervision masks to protect skill recall from LLM under-labeling."""
-    tier = str(rec.get('supervision_tier') or '')
-    src = str(rec.get('label_source') or '')
-    if tier == 'GOLD_HUMAN' or src == 'human_golden_correction':
+    norm = _normalize_sidecar_record(rec)
+    tier = str(norm.get('supervision_tier') or '')
+    src = str(norm.get('label_source') or '')
+    if tier == 'GOLD_HUMAN' or src in ('human_golden_correction', 'human_audit'):
         return {
             'role_supervise': True,
             'tier1_supervise': True,
@@ -143,14 +230,23 @@ def compute_eligible_heads_mask(rec: dict) -> dict[str, bool]:
             'skill_pos_supervise': False,
             'skill_neg_supervise': False,
         }
-    if tier == 'SILVER_VERIFIED' or src in ('gemini_decision_1', 'dreaming_audit'):
-        tr = rec.get('teacher_resolution') or {}
-        has_role = bool(rec.get('teacher_role_id') or tr.get('teacher_l2'))
-        has_tier1 = bool(rec.get('has_tier1_teacher', True) or tr.get('tier1_verified'))
+    if tier == 'SILVER_VERIFIED' or src in VALID_TEACHER_SOURCES:
+        tr = norm.get('teacher_resolution') or {}
+        ehm = rec.get('eligible_heads_mask') if isinstance(rec.get('eligible_heads_mask'), dict) else {}
+        has_role = bool(norm.get('teacher_role_id') or tr.get('teacher_l2') or ehm.get('role_l2'))
+        has_tier1 = bool(
+            ehm.get('seniority')
+            or ehm.get('manager')
+            or ehm.get('industry')
+            or ehm.get('ai_adoption')
+            or ehm.get('secondary_role')
+            or tr.get('tier1_verified')
+            or norm.get('has_tier1_teacher', 'teacher_answers' not in rec)
+        )
         return {
             'role_supervise': has_role,
             'tier1_supervise': has_tier1,
-            'skill_pos_supervise': passes_skill_density_and_suffix_audit(rec),
+            'skill_pos_supervise': passes_skill_density_and_suffix_audit(norm),
             'skill_neg_supervise': True,
         }
     return {
@@ -211,17 +307,18 @@ class ActiveLearningFlywheel:
 
     def score_multitask_candidate(self, rec: dict) -> float:
         """Multi-task composite AL score combining Role, Industry, OOT Energy, Hybrid/Tier1, Tail, CJK & Disagreement."""
-        loc = rec.get('local_predictions') or {}
-        al = rec.get('al_uncertainty') or {}
-        tr = rec.get('teacher_resolution') or {}
+        nrec = _normalize_sidecar_record(rec)
+        loc = nrec.get('local_predictions') or {}
+        al = nrec.get('al_uncertainty') or {}
+        tr = nrec.get('teacher_resolution') or {}
 
-        p_top1 = float(loc.get('p_top1', rec.get('local_p_top1', 0.5)))
-        p_top2 = float(loc.get('p_top2', rec.get('local_p_top2', 0.0)))
-        p_oot = float(loc.get('oot_energy_norm', rec.get('local_p_oot', 0.0)))
-        pred_role = str(loc.get('pred_l2') or rec.get('local_pred_role') or tr.get('teacher_l2') or rec.get('teacher_role_id') or 'unknown')
+        p_top1 = float(loc.get('p_top1', nrec.get('local_p_top1', 0.5)))
+        p_top2 = float(loc.get('p_top2', nrec.get('local_p_top2', 0.0)))
+        p_oot = float(loc.get('oot_energy_norm', nrec.get('local_p_oot', 0.0)))
+        pred_role = str(loc.get('pred_l2') or nrec.get('local_pred_role') or tr.get('teacher_l2') or nrec.get('teacher_role_id') or 'unknown')
 
         role_margin_unc = float(al.get('role_margin_unc', max(0.0, min(1.0, 1.0 - (p_top1 - p_top2)))))
-        ind_unc = float(al.get('ind_unc', rec.get('ind_unc', 0.0)))
+        ind_unc = float(al.get('ind_unc', nrec.get('ind_unc', 0.0)))
         oot_border = float(al.get('oot_border', max(0.0, min(1.0, 1.0 - abs(p_oot - p_top1)))))
         if 'hyb_mgr_sen_unc' in al:
             hms_unc = float(al['hyb_mgr_sen_unc'])
@@ -233,8 +330,8 @@ class ActiveLearningFlywheel:
         cnt = max(1, self.existing_train_counts.get(pred_role, 0))
         tail_bonus = min(1.0, 10.0 / np.sqrt(cnt))
 
-        tr_role = tr.get('teacher_l2') or rec.get('teacher_role_id')
-        loc_role = loc.get('pred_l2') or rec.get('local_pred_role')
+        tr_role = tr.get('teacher_l2') or nrec.get('teacher_role_id')
+        loc_role = loc.get('pred_l2') or nrec.get('local_pred_role')
         disagreed = bool(tr.get('local_teacher_disagreed') or (tr_role and loc_role and tr_role != loc_role))
 
         score = (
@@ -253,9 +350,10 @@ class ActiveLearningFlywheel:
         dropped = Counter()
         scored = []
         for rec in quarantine_candidates:
+            nrec = _normalize_sidecar_record(rec)
             # 1. Strict teacher-only supervision (never self-trained green predictions!)
-            src = str(rec.get('label_source') or '')
-            tier = str(rec.get('supervision_tier') or '')
+            src = str(nrec.get('label_source') or '')
+            tier = str(nrec.get('supervision_tier') or '')
             if tier in EXCLUDED_SUPERVISION_TIERS or (src not in VALID_TEACHER_SOURCES and tier not in VALID_TEACHER_TIERS):
                 dropped['non_teacher_source'] += 1
                 continue
@@ -264,7 +362,11 @@ class ActiveLearningFlywheel:
             if co and co in self.locked_holdout_companies:
                 dropped['locked_holdout_company'] += 1
                 continue
-            score = self.score_multitask_candidate(rec) if ('al_uncertainty' in rec or 'supervision_tier' in rec) else self.score_candidate(rec)
+            score = (
+                self.score_multitask_candidate(nrec)
+                if ('al_uncertainty' in nrec or 'supervision_tier' in nrec)
+                else self.score_candidate(nrec)
+            )
             scored.append((score, co, rec))
 
         scored.sort(key=lambda x: -x[0])
@@ -285,7 +387,7 @@ class ActiveLearningFlywheel:
                 co_counts[co] += 1
             out_rec = dict(rec)
             out_rec['al_acquisition_score'] = score
-            if 'eligible_heads_mask' not in out_rec or out_rec.get('supervision_tier') == 'SILVER_VERIFIED':
+            if 'eligible_heads_mask' not in out_rec or str(out_rec.get('supervision_tier') or '') in ('SILVER_VERIFIED', 'silver_teacher'):
                 out_rec['eligible_heads_mask'] = compute_eligible_heads_mask(out_rec)
             selected.append(out_rec)
             if len(selected) >= budget_n:
@@ -319,22 +421,25 @@ class ActiveLearningFlywheel:
                 dropped['locked_holdout_company'] += 1
                 continue
 
-            tier = str(rec.get('supervision_tier') or '')
-            src = str(rec.get('label_source') or '')
-            tr = rec.get('teacher_resolution') or {}
-            loc = rec.get('local_predictions') or {}
+            nrec = _normalize_sidecar_record(rec)
+            tier = str(nrec.get('supervision_tier') or '')
+            src = str(nrec.get('label_source') or '')
+            tr = nrec.get('teacher_resolution') or {}
 
             if tier in ('GREEN_AUTO', 'SELF_PRED_EXCLUDED') or src == 'local_green':
                 dropped['green_self_excluded'] += 1
+                continue
+            if tier == 'local_self_unverified':
+                dropped['self_unverified'] += 1
                 continue
 
             if tier == 'QF_QUARANTINE':
                 qf_pool.append((co, dict(rec)))
                 continue
 
-            score = self.score_multitask_candidate(rec)
-            is_disagreed = bool(tr.get('local_teacher_disagreed'))
-            is_other_role = (tr.get('teacher_l2') == 'other' or rec.get('teacher_role_id') == 'other')
+            score = self.score_multitask_candidate(nrec)
+            is_disagreed = bool(tr.get('local_teacher_disagreed') or rec.get('teacher_disagreed'))
+            is_other_role = tr.get('teacher_l2') == 'other' or rec.get('teacher_role_id') == 'other'
             body_len = len(str(rec.get('body') or ''))
             ext_cnt = int(tr.get('extracted_skill_count', rec.get('extracted_skill_count', 999)))
             is_sparse_long = body_len >= 300 and ext_cnt <= 2
@@ -346,7 +451,7 @@ class ActiveLearningFlywheel:
             elif tier in VALID_TEACHER_TIERS or src in VALID_TEACHER_SOURCES:
                 enriched = dict(rec)
                 enriched['al_acquisition_score'] = score
-                enriched['eligible_heads_mask'] = compute_eligible_heads_mask(enriched)
+                enriched['eligible_heads_mask'] = compute_eligible_heads_mask(nrec)
                 distill_pool.append((score, co, enriched))
             else:
                 dropped['unknown_supervision_tier'] += 1
@@ -381,7 +486,8 @@ class ActiveLearningFlywheel:
             if is_dup:
                 dropped['simhash_near_dup'] += 1
                 continue
-            vec_raw = rec.get('z_doc') or (loc.get('z_doc') if isinstance(loc, dict) else None)
+            rec_loc = rec.get('local_predictions') or rec.get('local_pred') or {}
+            vec_raw = rec.get('z_doc') or (rec_loc.get('z_doc') if isinstance(rec_loc, dict) else None)
             vec_norm: np.ndarray | None = None
             if isinstance(vec_raw, (list, tuple, np.ndarray)) and len(vec_raw) > 0:
                 v = np.asarray(vec_raw, dtype=np.float32)
@@ -439,7 +545,7 @@ class ActiveLearningFlywheel:
         rng = random.Random(seed)
         if not new_al_batch:
             return list(historical_gold)
-        target_hist = int(round(len(new_al_batch) * replay_ratio / max(1e-6, 1.0 - replay_ratio)))
+        target_hist = round(len(new_al_batch) * replay_ratio / max(1e-6, 1.0 - replay_ratio))
         by_role: dict[str, list[dict]] = {}
         for r in historical_gold:
             by_role.setdefault(str(r.get('role_id') or 'unknown'), []).append(r)

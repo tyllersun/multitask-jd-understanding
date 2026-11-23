@@ -1,0 +1,34 @@
+{
+  "bundle_dir": "/kaggle/working/bundle_v98_exp12",
+  "n_dev_rows": 1098,
+  "acl_npz_kb": 1399.39,
+  "elapsed_sec": 812.78,
+  "acl_calibration_file": "acl_calibration.npz",
+  "conformal": {
+    "alpha_default": 0.08,
+    "n_cal": 1086,
+    "quantiles": {
+      "0.05": 0.95814,
+      "0.08": 0.907715,
+      "0.1": 0.870405,
+      "0.12": 0.81946
+    }
+  },
+  "osr_calibration": {
+    "thr_95ret": -0.766428,
+    "thr_90ret": -2.073538,
+    "dev_auroc": 0.9938,
+    "n_dev_oot": 12,
+    "feature_names": [
+      "mahalanobis",
+      "energy",
+      "spherical_oot_margin",
+      "p_oot"
+    ]
+  },
+  "multiview_calibration": {
+    "ind_l1_conflict_thr": 0.05,
+    "num_industries": 18,
+    "num_l1": 16
+  }
+}
