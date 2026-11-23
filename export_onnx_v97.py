@@ -16,18 +16,18 @@ import argparse
 import inspect
 import json
 import math
-from pathlib import Path
 import shutil
 import sys
 import time
+from pathlib import Path
 
 import numpy as np
 import onnx
-from onnxruntime.quantization import QuantType, quantize_dynamic
 import onnxruntime as ort
 import torch
-import torch.nn as nn
 import torch.nn.functional as F
+from onnxruntime.quantization import QuantType, quantize_dynamic
+from torch import nn
 from transformers import AutoTokenizer
 
 _SRC_DIR = Path(__file__).resolve().parent
@@ -46,7 +46,7 @@ from model_v95_tier1 import (
     XDataUnifiedModelV95,
 )
 from paths import resolve_model_root
-from raw_chunker import MAX_SPAN_WIDTH_V7, MAX_WINDOW_TOKENS_V7, NUM_LATENT_ZONES
+from raw_chunker import MAX_WINDOW_TOKENS_V7, NUM_LATENT_ZONES
 from raw_chunker_v9 import MAX_WINDOWS_V9_INFER, WINDOW_OVERLAP_CHARS_V9
 from train_mac import BACKBONE, CKPT_DIR
 from train_v6 import NUM_OOT_PROTOS_V6
@@ -598,7 +598,7 @@ def partition_outlier_nodes_v97(fp32_onnx_path: Path) -> dict[str, list[str]]:
         low = name.lower()
         if any(k in low for k in _HEAD_NODE_KEYWORDS) or 'encoder' not in low:
             head_nodes.append(name)
-        elif '/output/dense/' in low and '/attention/' not in low:
+        elif ('/output/dense/' in low or '/output/dense_' in low) and '/attention/' not in low:
             ffn_out_nodes.append(name)
     head_set = set(head_nodes)
     ffn_set = set(ffn_out_nodes)
@@ -702,20 +702,40 @@ def _convert_gemm_to_matmul_safe(proto: onnx.ModelProto) -> onnx.ModelProto:
     return onnx.shape_inference.infer_shapes(proto)
 
 
-def quantize_per_channel_mixed_int8(fp32_onnx_path: Path, int8_onnx_path: Path, *, exclude_ffn_out: bool = True) -> dict[str, int]:
+def quantize_per_channel_mixed_int8(
+    fp32_onnx_path: Path,
+    int8_onnx_path: Path,
+    *,
+    exclude_ffn_out: bool = True,
+    reduce_range: bool = True,
+    extra_exclude_patterns: tuple[str, ...] = (),
+) -> dict[str, int | bool]:
     """Quantize encoder linear layers with per_channel=True QInt8 while keeping outlier/head nodes in FP32."""
     prequant_path = int8_onnx_path.with_suffix('.prequant.onnx')
     try:
         proto = _convert_gemm_to_matmul_safe(onnx.load(str(fp32_onnx_path)))
         onnx.save(proto, str(prequant_path))
         parts = partition_outlier_nodes_v97(prequant_path)
-        nodes_to_exclude = parts['excluded'] if exclude_ffn_out else parts['head_nodes']
-        nodes_to_quantize = parts['encoder_to_quantize'] if exclude_ffn_out else parts['encoder_all_to_quantize']
+        nodes_to_exclude = list(parts['excluded'] if exclude_ffn_out else parts['head_nodes'])
+        nodes_to_quantize = list(parts['encoder_to_quantize'] if exclude_ffn_out else parts['encoder_all_to_quantize'])
+        if extra_exclude_patterns:
+            patterns_low = tuple(p.lower() for p in extra_exclude_patterns if p)
+            kept_quantize: list[str] = []
+            extra_excluded: list[str] = []
+            for name in nodes_to_quantize:
+                low = name.lower()
+                if any(pat in low for pat in patterns_low):
+                    extra_excluded.append(name)
+                else:
+                    kept_quantize.append(name)
+            nodes_to_quantize = kept_quantize
+            nodes_to_exclude = sorted(set(nodes_to_exclude) | set(extra_excluded))
         quantize_dynamic(
             model_input=str(prequant_path),
             model_output=str(int8_onnx_path),
             op_types_to_quantize=['MatMul'],
             per_channel=True,
+            reduce_range=reduce_range,
             weight_type=QuantType.QInt8,
             nodes_to_quantize=nodes_to_quantize,
             nodes_to_exclude=nodes_to_exclude,
@@ -732,6 +752,7 @@ def quantize_per_channel_mixed_int8(fp32_onnx_path: Path, int8_onnx_path: Path, 
         'excluded_fp32_nodes': len(nodes_to_exclude),
         'head_nodes': len(parts['head_nodes']),
         'ffn_out_nodes': len(parts['ffn_out_nodes']),
+        'reduce_range': bool(reduce_range),
     }
 
 
@@ -808,6 +829,7 @@ def export_v97_onnx_bundle(
     report: dict | None = None,
     quantize_word_embeddings: bool = True,
     exclude_ffn_out: bool = True,
+    reduce_range: bool = True,
     keep_fp32: bool = False,
     acl_calibration_arrays: dict[str, np.ndarray] | None = None,
     acl_calibration_meta: dict | None = None,
@@ -819,21 +841,32 @@ def export_v97_onnx_bundle(
     model.eval()
 
     wrapper = OnnxUnifiedWrapperV97(model, quantize_word_embeddings=quantize_word_embeddings).cpu().eval()
-    fp32_onnx = out_root / onnx_filename.replace('_int8.onnx', '_fp32.onnx').replace('.onnx', '_fp32.onnx')
+    fp32_name = (
+        onnx_filename[: -len('_int8.onnx')] + '_fp32.onnx'
+        if onnx_filename.endswith('_int8.onnx')
+        else onnx_filename.replace('.onnx', '_fp32.onnx')
+    )
+    fp32_onnx = out_root / fp32_name
     if fp32_onnx.name == onnx_filename:
         fp32_onnx = out_root / ('fp32_' + onnx_filename)
     int8_onnx = out_root / onnx_filename
 
     d_ids = torch.ones((2, 2, 16), dtype=torch.long)
     d_attn = torch.ones((2, 2, 16), dtype=torch.long)
+    d_attn[1, 0, 10:] = 0
+    d_attn[0, 1, 12:] = 0
     d_it = torch.zeros((2, 2, 16), dtype=torch.long); d_it[:, :, 1:4] = 1
     d_ib = torch.zeros((2, 2, 16), dtype=torch.long); d_ib[:, :, 5:15] = 1
+    d_ib = d_ib * d_attn
     d_cm = torch.ones((2, 2), dtype=torch.long)
+    d_cm[1, 1] = 0
     d_ht = torch.tensor([1.0, 0.0], dtype=torch.float32)
     d_co_ids = torch.ones((2, 8), dtype=torch.long)
     d_co_attn = torch.ones((2, 8), dtype=torch.long)
+    d_co_attn[1, 4:] = 0
     d_ind_ids = torch.ones((2, 8), dtype=torch.long)
     d_ind_attn = torch.ones((2, 8), dtype=torch.long)
+    d_ind_attn[0, 5:] = 0
     d_hco = torch.tensor([1.0, 0.0], dtype=torch.float32)
     d_hind = torch.tensor([1.0, 0.0], dtype=torch.float32)
 
@@ -940,7 +973,9 @@ def export_v97_onnx_bundle(
     np.testing.assert_allclose(np_cat, pt_cat.numpy(), atol=1e-4, rtol=1e-4, err_msg='Stage2 cat parity')
     np.testing.assert_allclose(np_asrt, pt_asrt.numpy(), atol=1e-4, rtol=1e-4, err_msg='Stage2 assert parity')
 
-    quant_stats = quantize_per_channel_mixed_int8(fp32_onnx, int8_onnx, exclude_ffn_out=exclude_ffn_out)
+    quant_stats = quantize_per_channel_mixed_int8(
+        fp32_onnx, int8_onnx, exclude_ffn_out=exclude_ffn_out, reduce_range=reduce_range
+    )
 
     # Copy tokenizer.json if available
     tok_src = Path(tokenizer_path)

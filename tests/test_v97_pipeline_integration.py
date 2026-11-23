@@ -1,13 +1,13 @@
 """Integration tests for V9.6/V9.7 Multi-Task ONNX Export, Stage-2 Parity, and 8-Gate AL Flywheel."""
 from __future__ import annotations
 
-from collections import Counter
 import json
 import os
-from pathlib import Path
 import sys
 import tempfile
 import unittest
+from collections import Counter
+from pathlib import Path
 
 import numpy as np
 
@@ -32,13 +32,14 @@ from active_learning.flywheel_sampler import (
 )
 
 try:
+    import onnx
     import onnxruntime as ort
-    import torch
-    from transformers import XLMRobertaConfig
+    import torch  # noqa: F401
     from export_onnx_v97 import export_v97_onnx_bundle
     from model import load_taxonomy_vocab
     from model_v95_tier1 import XDataUnifiedModelV95
     from train_v8 import V4_TAX_CSV_PATH, V4_TAX_JSON_PATH
+    from transformers import XLMRobertaConfig
     from v8_taxonomy_v4 import SKILL_CATEGORIES_V8
 
     TAX_CSV_PATH = V4_TAX_CSV_PATH if V4_TAX_CSV_PATH.is_file() else (PIPELINES_ROOT / 'dbt/seeds/job_role_taxonomy.csv')
@@ -129,6 +130,17 @@ class TestV97OnnxExport(unittest.TestCase):
                     acl_calibration_meta=acl_meta,
                 )
                 self.assertGreater(summary['quant_stats']['excluded_fp32_nodes'], 0)
+                self.assertTrue(summary['quant_stats']['reduce_range'])
+                q_proto = onnx.load(str(out_dir / 'xdata_unified_v97_int8.onnx'), load_external_data=False)
+                q_inits = [
+                    onnx.numpy_helper.to_array(init)
+                    for init in q_proto.graph.initializer
+                    if init.data_type == onnx.TensorProto.INT8 and init.name.endswith('_quantized')
+                ]
+                self.assertGreaterEqual(len(q_inits), 1)
+                for q_arr in q_inits:
+                    self.assertGreaterEqual(int(q_arr.min()), -64)
+                    self.assertLessEqual(int(q_arr.max()), 64)
                 self.assertTrue((out_dir / 'acl_calibration.npz').is_file())
                 manifest = json.loads((out_dir / 'model_manifest.json').read_text(encoding='utf-8'))
                 self.assertEqual(manifest['schema_version'], 2)
@@ -169,7 +181,9 @@ class TestV97OnnxExport(unittest.TestCase):
                     from tokenizers import Tokenizer
                     from tokenizers.models import WordLevel
                     from tokenizers.pre_tokenizers import Whitespace
-                    from xdata_pipeline.cleaning.local_unified_onnx import UnifiedOnnxCascade
+                    from xdata_pipeline.cleaning.local_unified_onnx import (
+                        UnifiedOnnxCascade,
+                    )
 
                     word_tok = Tokenizer(WordLevel(vocab={'[UNK]': 0, '<pad>': 1, 'query:': 2, '[title]': 3, '[body]': 4, 'Backend': 5, 'Engineer': 6, 'Python': 7}, unk_token='[UNK]'))
                     word_tok.pre_tokenizer = Whitespace()
@@ -293,6 +307,110 @@ class TestV97FlywheelExtensions(unittest.TestCase):
         self.assertFalse(verify_eight_gate_promotion(prod, {**good, 'seniority_mf1': 0.700}).passed)
         self.assertFalse(verify_eight_gate_promotion(prod, {**good, 'cpu_p95_ms': 140.0}).passed)
         self.assertFalse(verify_eight_gate_promotion(prod, {**good, 'verbatim_hallucinations': 1}).passed)
+
+    def test_stale_loop_var_z_doc_isolation_and_live_al_sidecar_schema(self):
+        fw = ActiveLearningFlywheel(
+            locked_holdout_companies=set(),
+            existing_train_counts=Counter({'backend_engineer': 100}),
+            max_per_company_per_cycle=2,
+        )
+        # First two review items have orthogonal local_predictions.z_doc; LAST item has [0,1,0,0].
+        # Previously, Loop 3 read stale `loc` from the last item and falsely collapsed orthogonal items.
+        records = [
+            {
+                'job_id': 'rev-1',
+                'supervision_tier': 'SILVER_DISAGREE_OR_SPARSE',
+                'company_name': 'Alpha',
+                'title': 'Role Alpha',
+                'body': 'Python Go Kubernetes cloud platform services ' * 3,
+                'local_predictions': {'pred_l2': 'backend_engineer', 'p_top1': 0.55, 'p_top2': 0.40, 'z_doc': [1.0, 0.0, 0.0, 0.0]},
+                'teacher_resolution': {'teacher_l2': 'software_engineer', 'local_teacher_disagreed': True},
+                'al_uncertainty': {'role_margin_unc': 0.90},
+            },
+            {
+                'job_id': 'rev-2',
+                'supervision_tier': 'SILVER_DISAGREE_OR_SPARSE',
+                'company_name': 'Beta',
+                'title': 'Role Beta',
+                'body': 'React TypeScript CSS GraphQL web frontend ' * 3,
+                'local_predictions': {'pred_l2': 'frontend_engineer', 'p_top1': 0.52, 'p_top2': 0.41, 'z_doc': [0.0, 0.0, 1.0, 0.0]},
+                'teacher_resolution': {'teacher_l2': 'fullstack_engineer', 'local_teacher_disagreed': True},
+                'al_uncertainty': {'role_margin_unc': 0.85},
+            },
+            {
+                'job_id': 'tail-last',
+                'supervision_tier': 'SILVER_VERIFIED',
+                'company_name': 'Gamma',
+                'title': 'Role Gamma',
+                'body': 'Java Spring Kafka microservices MySQL Docker Kubernetes AWS ' * 3,
+                'local_predictions': {'pred_l2': 'backend_engineer', 'p_top1': 0.90, 'p_top2': 0.05, 'z_doc': [0.0, 1.0, 0.0, 0.0]},
+                'teacher_resolution': {'teacher_l2': 'backend_engineer', 'extracted_skill_count': 6},
+                'al_uncertainty': {'role_margin_unc': 0.40},
+            },
+        ]
+        res = fw.partition_sidecar_supervision(records, human_budget_n=10, z_doc_cosine_threshold=0.92)
+        self.assertEqual(len(res['human_review_queue']), 2)
+        self.assertNotIn('z_doc_redundant', res['stats']['dropped_reasons'])
+
+        # Verify live V9.7 ALSidecarLedger lowercase schema partitioning + eligible heads mask
+        long_jd = '負責分散式高併發後端 API 與資料管線架構設計及雲端維運。' * 10
+        live_records = [
+            {
+                'record_id': 'live-silver',
+                'supervision_tier': 'silver_teacher',
+                'teacher_source': 'gemini_decisions',
+                'teacher_disagreed': False,
+                'company_name': 'LiveCo1',
+                'title': 'Backend Engineer',
+                'body': long_jd,
+                'local_pred': {'role_id': 'backend_engineer', 'l2_confidence': 0.72, 'margin': 0.40},
+                'teacher_answers': {'role': {'answer': 'backend_engineer', 'score': 0.95, 'confidence': 0.93}},
+                'teacher_skills': [
+                    {'term': 'Python', 'assertion': 'required'},
+                    {'term': 'FastAPI', 'assertion': 'required'},
+                    {'term': 'PostgreSQL', 'assertion': 'required'},
+                    {'term': 'Docker', 'assertion': 'preferred'},
+                    {'term': 'Kubernetes', 'assertion': 'mentioned'},
+                ],
+                'al_composite_score': 0.60,
+            },
+            {
+                'record_id': 'live-hvc',
+                'supervision_tier': 'high_value_correction',
+                'teacher_source': 'gemini_decisions',
+                'teacher_disagreed': True,
+                'company_name': 'LiveCo2',
+                'title': 'SRE / Platform',
+                'body': 'Kubernetes Terraform Prometheus Grafana SRE architecture operations ' * 3,
+                'local_pred': {'role_id': 'devops_engineer', 'l2_confidence': 0.51, 'margin': 0.08, 'z_doc': [1.0, 0.0, 0.0]},
+                'teacher_answers': {'role': {'answer': 'sre', 'score': 0.92, 'confidence': 0.90}},
+                'al_composite_score': 0.88,
+            },
+            {
+                'record_id': 'live-qf',
+                'supervision_tier': 'quarantine_audit',
+                'teacher_source': 'none',
+                'company_name': 'LiveCo3',
+                'title': 'Redirect Notice',
+                'body': 'Page expired or invalid job post.',
+            },
+            {
+                'record_id': 'live-self',
+                'supervision_tier': 'local_self_unverified',
+                'teacher_source': 'none',
+                'company_name': 'LiveCo4',
+                'title': 'Unverified Item',
+                'body': 'Ambiguous local item awaiting human or teacher audit.',
+            },
+        ]
+        live_res = fw.partition_sidecar_supervision(live_records, human_budget_n=10)
+        self.assertEqual([r['record_id'] for r in live_res['auto_distill_train']], ['live-silver'])
+        self.assertTrue(live_res['auto_distill_train'][0]['eligible_heads_mask']['role_supervise'])
+        self.assertTrue(live_res['auto_distill_train'][0]['eligible_heads_mask']['skill_pos_supervise'])
+        self.assertEqual([r['record_id'] for r in live_res['human_review_queue']], ['live-hvc'])
+        self.assertEqual([r['record_id'] for r in live_res['qf_anomaly_pool']], ['live-qf'])
+        self.assertEqual(live_res['stats']['dropped_reasons']['self_unverified'], 1)
+        self.assertFalse(compute_eligible_heads_mask(live_records[3])['role_supervise'])
 
 
 if __name__ == '__main__':

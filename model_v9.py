@@ -224,7 +224,10 @@ class XDataUnifiedModelV9(nn.Module):
         super().__init__()
         if backbone_from_config:
             config = AutoConfig.from_pretrained(backbone_name, local_files_only=True)
-            self.encoder = AutoModel.from_config(config)
+            try:
+                self.encoder = AutoModel.from_config(config, attn_implementation='eager')
+            except TypeError:
+                self.encoder = AutoModel.from_config(config)
         else:
             self.encoder = AutoModel.from_pretrained(backbone_name)
         hidden = int(self.encoder.config.hidden_size)

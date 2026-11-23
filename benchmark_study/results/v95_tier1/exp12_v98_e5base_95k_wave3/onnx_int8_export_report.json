@@ -1,0 +1,236 @@
+{
+  "exp_name": "m12_v98_e5base_95k_wave3",
+  "source_checkpoint": "xdata_v95_m12_v98_e5base_95k_wave3.pt",
+  "train_rows": 94760,
+  "model_name": "xdata-unified-onnx-v97",
+  "onnx_filename": "xdata_unified_v97_int8.onnx",
+  "taxonomy_fingerprint": "aee09c5258a656ea3a0ce3fca7e02ed40f17cbf37cd78c842a155e5549bbce8a",
+  "cpu_isa": {
+    "arch": "x86_64",
+    "cpu_count": 4,
+    "model_name": "Intel(R) Xeon(R) CPU @ 2.20GHz",
+    "avx2": true,
+    "avx512f": false,
+    "avx512_vnni": false
+  },
+  "selected_quantization_mode": "int8_per_channel_reduce_range",
+  "quant_ladder": [
+    {
+      "rung": "int8_per_channel_reduce_range",
+      "cand_200_l2": 0.855,
+      "cand_200_sec": 194.04,
+      "speedup_vs_fp32": 1.245,
+      "vs_fp32_max_abs": 1.10974,
+      "vs_fp32_mean_abs": 0.13217,
+      "size_mb": 602.46,
+      "passed": true
+    }
+  ],
+  "export_summary": {
+    "model_name": "xdata-unified-onnx-v97",
+    "out_dir": "/kaggle/working/bundle_v98_exp12",
+    "int8_mb": 602.46,
+    "quant_stats": {
+      "total_matmul_gemm": 376,
+      "quantized_encoder_nodes": 252,
+      "excluded_fp32_nodes": 124,
+      "head_nodes": 88,
+      "ffn_out_nodes": 36,
+      "reduce_range": true
+    },
+    "elapsed_sec": 50.37
+  },
+  "onnx_graph_stats": {
+    "total_nodes": 5755,
+    "MatMulInteger": 60,
+    "MatMul": 316,
+    "Gemm": 0,
+    "DynamicQuantizeLinear": 36,
+    "top_ops": {
+      "Constant": 1822,
+      "Unsqueeze": 549,
+      "Add": 508,
+      "Mul": 406,
+      "MatMul": 316,
+      "Concat": 241,
+      "Reshape": 221,
+      "Cast": 176,
+      "Transpose": 164,
+      "Shape": 160,
+      "Identity": 145,
+      "Gather": 140,
+      "Div": 105,
+      "LayerNormalization": 104,
+      "Slice": 94
+    }
+  },
+  "tri_comparison_200": {
+    "n_rows": 200,
+    "n_pt_rows": 16,
+    "pt_16_l2": 0.9375,
+    "fp32_16_l2": 0.9375,
+    "pt_16_vs_fp32_max_abs": 0.01841,
+    "pt_16_vs_fp32_mean_abs": 0.0034,
+    "fp32_200_l2": 0.85,
+    "fp32_200_sec": 241.63,
+    "selected_quantization_mode": "int8_per_channel_reduce_range",
+    "selected_200_l2": 0.855,
+    "selected_200_sec": 194.04,
+    "selected_speedup_vs_fp32": 1.245,
+    "selected_vs_fp32_max_abs": 1.10974,
+    "selected_vs_fp32_mean_abs": 0.13217,
+    "quant_ladder": [
+      {
+        "rung": "int8_per_channel_reduce_range",
+        "cand_200_l2": 0.855,
+        "cand_200_sec": 194.04,
+        "speedup_vs_fp32": 1.245,
+        "vs_fp32_max_abs": 1.10974,
+        "vs_fp32_mean_abs": 0.13217,
+        "size_mb": 602.46,
+        "passed": true
+      }
+    ],
+    "selected_quant_stats": {
+      "total_matmul_gemm": 376,
+      "quantized_encoder_nodes": 252,
+      "excluded_fp32_nodes": 124,
+      "head_nodes": 88,
+      "ffn_out_nodes": 36,
+      "reduce_range": true
+    },
+    "elapsed_sec": 445.92
+  },
+  "acl_calibration_summary": {
+    "bundle_dir": "/kaggle/working/bundle_v98_exp12",
+    "n_dev_rows": 1098,
+    "acl_npz_kb": 1399.39,
+    "elapsed_sec": 812.78,
+    "acl_calibration_file": "acl_calibration.npz",
+    "conformal": {
+      "alpha_default": 0.08,
+      "n_cal": 1086,
+      "quantiles": {
+        "0.05": 0.95814,
+        "0.08": 0.907715,
+        "0.1": 0.870405,
+        "0.12": 0.81946
+      }
+    },
+    "osr_calibration": {
+      "thr_95ret": -0.766428,
+      "thr_90ret": -2.073538,
+      "dev_auroc": 0.9938,
+      "n_dev_oot": 12,
+      "feature_names": [
+        "mahalanobis",
+        "energy",
+        "spherical_oot_margin",
+        "p_oot"
+      ]
+    },
+    "multiview_calibration": {
+      "ind_l1_conflict_thr": 0.05,
+      "num_industries": 18,
+      "num_l1": 16
+    }
+  },
+  "tier1_test_int8": {
+    "n_total": 1633,
+    "n_in_tax": 1612,
+    "n_oot": 21,
+    "raw_top1_l2_acc": 0.8747,
+    "raw_top1_l1_acc": 0.9243,
+    "conformal_alpha_08": {
+      "set_coverage": 0.9386,
+      "singleton_cov": 0.6253,
+      "singleton_acc": 0.9593,
+      "same_l1_cov": 0.0738,
+      "same_l1_acc": 1.0,
+      "same_l1_n": 119
+    },
+    "hybrid_osr": {
+      "auroc": 0.9389,
+      "rec_at_95ret": 0.619,
+      "native_oot_auroc": 0.9205,
+      "native_rec_at_95ret": 0.6667
+    },
+    "multiview": {
+      "full_agree_cov": 0.6687,
+      "full_agree_acc": 0.9276,
+      "lex_conflict_n": 352,
+      "lex_conflict_acc": 0.7443,
+      "ind_conflict_n": 197,
+      "ind_conflict_acc": 0.7919
+    },
+    "tier1_heads": {
+      "industry_acc": 0.6748,
+      "seniority_7cls_acc": 0.7263,
+      "manager_3cls_acc": 0.9075,
+      "ai_4cls_acc": 0.9706,
+      "qf_acc": 0.9994
+    }
+  },
+  "fp32_reference": {
+    "tier1_l2_acc": 0.8747,
+    "tier1_l1_acc": 0.9218
+  },
+  "body_smoke_full": {
+    "body_smoke_n": 20,
+    "body_stats": {
+      "bodies_settled": 20,
+      "bodies_partial_committed": 19,
+      "bodies_quarantined_qf": 0,
+      "fragments_in": 230,
+      "fragments_kept": 0,
+      "fragments_pruned_zero": 0,
+      "fragments_settled_local": 230,
+      "local_skills_extracted": 38
+    },
+    "body_settled": 20,
+    "body_needs_model": 0
+  },
+  "runtime_footprint": {
+    "bs8_threads4_full_test": {
+      "load_sec": 4.03,
+      "role_infer_sec": 1320.05,
+      "body_infer_sec": 34.17,
+      "peak_rss": {
+        "ru_maxrss_mib": 5990.01,
+        "vmhwm_mib": 3740.62,
+        "current_rss_mib": 3740.62
+      }
+    },
+    "rss_unsorted_bs8_threads2": {
+      "n_eval_rows": 32,
+      "load_sec": 4.04,
+      "role_infer_sec": 71.93,
+      "body_infer_sec": 39.0,
+      "peak_rss": {
+        "ru_maxrss_mib": 5990.01,
+        "vmhwm_mib": 2919.3,
+        "current_rss_mib": 2919.3
+      }
+    },
+    "rss_unsorted_bs4_threads1": {
+      "n_eval_rows": 32,
+      "load_sec": 4.22,
+      "role_infer_sec": 107.39,
+      "body_infer_sec": 49.25,
+      "peak_rss": {
+        "ru_maxrss_mib": 5990.01,
+        "vmhwm_mib": 2181.19,
+        "current_rss_mib": 2181.19
+      }
+    }
+  },
+  "bundle_file_sizes_kb": {
+    "xdata_unified_v97_int8.onnx": 616915.35,
+    "span_heads.npz": 5996.75,
+    "tokenizer.json": 16682.67,
+    "acl_calibration.npz": 1399.39,
+    "acl_calibration_summary.json": 0.69,
+    "model_manifest.json": 413.92
+  },
+  "total_elapsed_sec": 3034.25
+}
