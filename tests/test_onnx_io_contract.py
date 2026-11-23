@@ -23,8 +23,25 @@ class OnnxContractAndPrCiTests(unittest.TestCase):
         self.assertEqual(contract['schema_version'], 1)
         self.assertEqual(len(contract['v97_output_names_fallback']), 16)
         exporter = (ROOT / 'export_onnx_v97.py').read_text(encoding='utf-8')
+        canonical_to_export = {
+            'l2_logits': 'role_l2_logits',
+            'l1_logits': 'role_l1_logits',
+            'span_prop_scores': 'banded_span_scores',
+            'h_out': 'hidden_states',
+            'ind_logits': 'industry_logits',
+            'sen_has_logit': 'seniority_has_logit',
+            'sen_cls_logits': 'seniority_cls_logits',
+            'sen_coral_logits': 'seniority_coral_logits',
+            'mgr_logits': 'manager_logits',
+            'qf_logits': 'quality_flag_logits',
+        }
         for tensor_name in contract['v97_output_names_fallback']:
-            self.assertIn(tensor_name, exporter, f'Missing V9.7 ONNX output tensor {tensor_name} in export_onnx_v97.py')
+            exported_name = canonical_to_export.get(tensor_name, tensor_name)
+            self.assertIn(
+                f"'{exported_name}'",
+                exporter,
+                f'Missing V9.7 ONNX output tensor {exported_name} (canonical {tensor_name}) in export_onnx_v97.py',
+            )
 
     def test_cloudbuild_pr_yaml_invariants(self):
         raw = (ROOT / 'cloudbuild-pr.yaml').read_text(encoding='utf-8')
