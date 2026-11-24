@@ -15,9 +15,9 @@ steps:
     args:
       - -ceu
       - |
-        python3 -m venv /workspace/.venv
-        /workspace/.venv/bin/pip install --no-cache-dir numpy scipy ruff pyyaml
-        export PATH="/workspace/.venv/bin:$$PATH"
+        python3 -m venv /tmp/ci-venv
+        /tmp/ci-venv/bin/pip install --no-cache-dir numpy scipy ruff pyyaml
+        export PATH="/tmp/ci-venv/bin:$$PATH"
 
         if [ -d models/jd_unified ]; then
           COMPILE_TARGETS="models shared tools"
@@ -39,6 +39,9 @@ steps:
 
         python tools/pr_test_receipt.py run-unittest --suite unittest --junit-out /workspace/junit-unittest.xml --start-dir "$$TEST_DIR"
         RC_UT=$$?
+
+        python tools/pr_test_receipt.py run-unittest --suite onnx-io-contract --junit-out /workspace/junit-onnx.xml --start-dir tests --pattern "test_onnx_io_contract.py"
+        RC_ONNX=$$?
         set -e
 
         COMMIT_VAL="${_COMMIT}"
@@ -56,12 +59,13 @@ steps:
           --build-id="$BUILD_ID" \
           --builder-sa="xdata-pr-ci@$PROJECT_ID.iam.gserviceaccount.com" \
           --junit="unittest:unittest:/workspace/junit-unittest.xml" \
+          --junit="onnx-io-contract:unittest:/workspace/junit-onnx.xml" \
           --suite-json=/workspace/suite-compile.json \
           --suite-json=/workspace/suite-ruff.json \
           --contract-file=config/onnx_io_contract.json \
           --out=/workspace/test-receipt.json \
           $$BUCKET_ARG
 
-        if [ "$$RC_COMP" != "0" ] || [ "$$RC_RUFF" != "0" ] || [ "$$RC_UT" != "0" ]; then
+        if [ "$$RC_COMP" != "0" ] || [ "$$RC_RUFF" != "0" ] || [ "$$RC_UT" != "0" ] || [ "$$RC_ONNX" != "0" ]; then
           exit 1
         fi

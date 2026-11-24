@@ -119,6 +119,7 @@ def _simulate_strategy(
             labeled_idx.append(int(idx))
 
     curve = []
+    clf = None
     for b_idx, pct in enumerate(budgets_pct):
         target_n = n_total if pct >= 100 else int(round(n_total * pct / 100.0))
         if b_idx > 0 and len(labeled_idx) < target_n:
@@ -128,6 +129,7 @@ def _simulate_strategy(
                 chosen = rng.choice(unlab, size=min(need, len(unlab)), replace=False).tolist()
             else:
                 # Score unlabeled pool using current model
+                assert clf is not None
                 probs_u = clf.predict_proba(X_pool[unlab])
                 full_u = np.zeros((len(unlab), num_l2 + 1), dtype=np.float64)
                 full_u[:, clf.classes_] = probs_u

@@ -22,7 +22,15 @@ class OnnxContractAndPrCiTests(unittest.TestCase):
         contract = json.loads((ROOT / 'config/onnx_io_contract.json').read_text(encoding='utf-8'))
         self.assertEqual(contract['schema_version'], 1)
         self.assertEqual(len(contract['v97_output_names_fallback']), 16)
-        exporter = (ROOT / 'export_onnx_v97.py').read_text(encoding='utf-8')
+        exporter_path = next(
+            (
+                p
+                for p in (ROOT / 'models/jd_unified/src/export_onnx_v97.py', ROOT / 'export_onnx_v97.py')
+                if p.is_file()
+            ),
+            ROOT / 'export_onnx_v97.py',
+        )
+        exporter = exporter_path.read_text(encoding='utf-8')
         canonical_to_export = {
             'l2_logits': 'role_l2_logits',
             'l1_logits': 'role_l1_logits',

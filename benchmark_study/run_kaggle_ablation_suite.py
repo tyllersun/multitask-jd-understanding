@@ -278,14 +278,14 @@ def run_baseline_b_or_d_role(
         print(f'  [{model_label}] epoch {ep+1}/{epochs} loss={np.mean(losses):.4f} ({time.time()-t0:.1f}s)', flush=True)
 
     @torch.no_grad()
-    def _predict(texts):
-        model.eval()
+    def _predict(texts, _model=model):
+        _model.eval()
         out_l = []
         t_inf0 = time.time()
         for off in range(0, len(texts), 32):
             enc = tok(texts[off: off + 32], padding=True, truncation=True, max_length=512, return_tensors='pt')
             with torch.amp.autocast('cuda', enabled=(device.type == 'cuda')):
-                out_l.append(model(enc['input_ids'].to(device), enc['attention_mask'].to(device)).float().cpu().numpy())
+                out_l.append(_model(enc['input_ids'].to(device), enc['attention_mask'].to(device)).float().cpu().numpy())
         ms = (time.time() - t_inf0) * 1000.0 / max(1, len(texts))
         return np.concatenate(out_l, axis=0), ms
 
