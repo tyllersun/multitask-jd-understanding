@@ -1,0 +1,71 @@
+serviceAccount: 'projects/$PROJECT_ID/serviceAccounts/xdata-pr-ci@$PROJECT_ID.iam.gserviceaccount.com'
+timeout: 600s
+substitutions:
+  _COMMIT: '0000000000000000000000000000000000000000'
+  _TRIGGER_TYPE: pr
+  _RESULTS_BUCKET: ''
+  _RUNNER_IMAGE: 'asia-east1-docker.pkg.dev/x-data-510511/xdata-ci-runners/pr-runner:v1'
+options:
+  logging: CLOUD_LOGGING_ONLY
+  sourceProvenanceHash: [SHA256]
+steps:
+  - id: pr-checks
+    name: ${_RUNNER_IMAGE}
+    entrypoint: bash
+    args:
+      - -ceu
+      - |
+        python3 -m venv /tmp/ci-venv
+        /tmp/ci-venv/bin/pip install --no-cache-dir numpy scipy ruff pyyaml
+        export PATH="/tmp/ci-venv/bin:$$PATH"
+
+        if [ -d models/jd_unified ]; then
+          COMPILE_TARGETS="models shared tools"
+          RUFF_TARGETS="models tools"
+          TEST_DIR="models/jd_unified/tests"
+          export PYTHONPATH="models/jd_unified/src:models/jd_unified:."
+        else
+          COMPILE_TARGETS="."
+          RUFF_TARGETS="."
+          TEST_DIR="tests"
+        fi
+
+        set +e
+        python tools/pr_test_receipt.py run-cmd --suite compileall --runner python --out-json /workspace/suite-compile.json -- python -m compileall -q $$COMPILE_TARGETS
+        RC_COMP=$$?
+
+        python tools/pr_test_receipt.py run-cmd --suite ruff-f821 --runner ruff --out-json /workspace/suite-ruff.json -- ruff check --select F821 $$RUFF_TARGETS
+        RC_RUFF=$$?
+
+        python tools/pr_test_receipt.py run-unittest --suite unittest --junit-out /workspace/junit-unittest.xml --start-dir "$$TEST_DIR"
+        RC_UT=$$?
+
+        python tools/pr_test_receipt.py run-unittest --suite onnx-io-contract --junit-out /workspace/junit-onnx.xml --start-dir tests --pattern "test_onnx_io_contract.py"
+        RC_ONNX=$$?
+        set -e
+
+        COMMIT_VAL="${_COMMIT}"
+        if [ "$$COMMIT_VAL" = "0000000000000000000000000000000000000000" ] && [ -f .source_commit ]; then
+          COMMIT_VAL="$$(tr -d '[:space:]' < .source_commit)"
+        fi
+        BUCKET_ARG=""
+        if [ -n "${_RESULTS_BUCKET}" ]; then
+          BUCKET_ARG="--bucket=${_RESULTS_BUCKET}"
+        fi
+        python tools/pr_test_receipt.py record \
+          --repo=xdata-model-training \
+          --commit="$$COMMIT_VAL" \
+          --trigger-type="${_TRIGGER_TYPE}" \
+          --build-id="$BUILD_ID" \
+          --builder-sa="xdata-pr-ci@$PROJECT_ID.iam.gserviceaccount.com" \
+          --junit="unittest:unittest:/workspace/junit-unittest.xml" \
+          --junit="onnx-io-contract:unittest:/workspace/junit-onnx.xml" \
+          --suite-json=/workspace/suite-compile.json \
+          --suite-json=/workspace/suite-ruff.json \
+          --contract-file=config/onnx_io_contract.json \
+          --out=/workspace/test-receipt.json \
+          $$BUCKET_ARG
+
+        if [ "$$RC_COMP" != "0" ] || [ "$$RC_RUFF" != "0" ] || [ "$$RC_UT" != "0" ] || [ "$$RC_ONNX" != "0" ]; then
+          exit 1
+        fi

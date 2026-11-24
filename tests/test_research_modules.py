@@ -14,7 +14,15 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from active_learning.flywheel_sampler import ActiveLearningFlywheel, verify_six_gate_promotion
-from golden_eval.score_golden import compute_role_iaa, validate_annotations
+
+try:
+    from golden_eval.score_golden import compute_role_iaa, validate_annotations
+
+    HAS_GOLDEN_EVAL = True
+except ImportError:
+    compute_role_iaa = None
+    validate_annotations = None
+    HAS_GOLDEN_EVAL = False
 
 
 class TestActiveLearningFlywheel(unittest.TestCase):
@@ -51,6 +59,7 @@ class TestActiveLearningFlywheel(unittest.TestCase):
         self.assertFalse(verify_six_gate_promotion(prod, bad).passed)
 
 
+@unittest.skipUnless(HAS_GOLDEN_EVAL, 'requires torch, transformers, sklearn, and xdata_pipeline')
 class TestGoldenScoring(unittest.TestCase):
     def test_validate_and_iaa(self):
         with tempfile.TemporaryDirectory() as tmp:

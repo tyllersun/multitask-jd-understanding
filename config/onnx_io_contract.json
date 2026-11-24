@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "model_files": {
+    "xdata-unified-onnx-v5": "xdata_unified_v5_int8.onnx",
+    "xdata-unified-onnx-v8": "xdata_unified_v8_int8.onnx",
+    "xdata-unified-onnx-v9": "xdata_unified_v9_int8.onnx",
+    "xdata-unified-onnx-v95": "xdata_unified_v95_int8.onnx",
+    "xdata-unified-onnx-v96": "xdata_unified_v96_int8.onnx",
+    "xdata-unified-onnx-v97": "xdata_unified_v97_int8.onnx"
+  },
+  "v9_tier1_models": [
+    "xdata-unified-onnx-v9",
+    "xdata-unified-onnx-v95",
+    "xdata-unified-onnx-v96",
+    "xdata-unified-onnx-v97"
+  ],
+  "bundle_files": [
+    "model_manifest.json",
+    "xdata_unified_v5_int8.onnx",
+    "span_heads.npz",
+    "tokenizer.json"
+  ],
+  "legacy_v5_categories": [
+    "business",
+    "cloud",
+    "data",
+    "database",
+    "design",
+    "devops",
+    "framework",
+    "hardware",
+    "language",
+    "office",
+    "other",
+    "security",
+    "soft_skill"
+  ],
+  "v8_output_names": [
+    "l2_logits",
+    "l1_logits",
+    "zone_logits",
+    "bio_logits",
+    "span_prop_scores",
+    "h_out"
+  ],
+  "v97_output_names_fallback": [
+    "l2_logits",
+    "l1_logits",
+    "zone_logits",
+    "bio_logits",
+    "span_prop_scores",
+    "h_out",
+    "ind_logits",
+    "sen_has_logit",
+    "sen_cls_logits",
+    "sen_coral_logits",
+    "mgr_logits",
+    "ai_logits",
+    "sec_l2_logits",
+    "hybrid_logit",
+    "qf_logits",
+    "z_doc"
+  ],
+  "seniority_spec_labels": [
+    "intern",
+    "entry",
+    "mid",
+    "senior",
+    "lead_principal",
+    "manager_director"
+  ],
+  "seniority_all_labels": [
+    "intern",
+    "entry",
+    "mid",
+    "senior",
+    "lead_principal",
+    "manager_director",
+    "unspecified"
+  ],
+  "manager_labels": [
+    "false",
+    "true",
+    "unspecified"
+  ],
+  "industry_labels": [
+    "semiconductor_ic",
+    "electronics_hardware_mfg",
+    "industrial_traditional_mfg",
+    "software_internet_ai",
+    "gaming_web3_entertainment",
+    "finance_insurance_banking",
+    "ecommerce_retail_wholesale",
+    "fnb_hospitality_travel",
+    "healthcare_biotech_pharma",
+    "construction_realestate_mep",
+    "logistics_transport_auto",
+    "media_marketing_creative",
+    "education_research_training",
+    "professional_legal_hr_consulting",
+    "energy_green_utilities",
+    "consumer_lifestyle_services",
+    "agriculture_public_npo",
+    "other_or_unknown"
+  ],
+  "ai_adoption_labels": [
+    "none",
+    "ai_user",
+    "ai_integrator",
+    "ai_builder"
+  ],
+  "quality_flag_labels": [
+    "clean",
+    "title_body_mismatch",
+    "non_jd_or_malformed"
+  ],
+  "skill_assertions": [
+    "required",
+    "preferred",
+    "mentioned"
+  ],
+  "max_span_width": 14
+}
