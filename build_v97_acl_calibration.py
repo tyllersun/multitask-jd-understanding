@@ -12,25 +12,22 @@ from __future__ import annotations
 import argparse
 import json
 import math
-from pathlib import Path
 import sys
 import time
+from pathlib import Path
 
 import numpy as np
-from sklearn.covariance import LedoitWolf
-from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import roc_auc_score
-import torch
+from scipy.optimize import minimize
+from scipy.stats import rankdata
 
 _SRC_DIR = Path(__file__).resolve().parent
 if str(_SRC_DIR) not in sys.path:
     sys.path.insert(0, str(_SRC_DIR))
 
-from model_v95_tier1 import INDUSTRY_LABELS
 from paths import resolve_model_root, resolve_pipelines_root
-from raw_chunker_v9 import MAX_WINDOWS_V9_INFER, WINDOW_OVERLAP_CHARS_V9
 
 ROOT = resolve_model_root(__file__)
+NUM_INDUSTRY_LABELS = 18
 
 
 def _logsumexp(x: np.ndarray, axis: int = -1, keepdims: bool = True) -> np.ndarray:
@@ -55,6 +52,71 @@ def _l2_normalize(x: np.ndarray) -> np.ndarray:
     return arr / norms
 
 
+def _fit_lw_precision(residuals: np.ndarray) -> np.ndarray:
+    """Estimate Ledoit-Wolf shrinkage precision matrix with a pure-NumPy fallback."""
+    x = np.asarray(residuals, dtype=np.float64)
+    try:
+        from sklearn.covariance import LedoitWolf
+
+        return np.asarray(LedoitWolf().fit(x).precision_, dtype=np.float64)
+    except ImportError:
+        pass
+    n, p = x.shape
+    xc = x - x.mean(axis=0, keepdims=True)
+    sample_cov = (xc.T @ xc) / float(n)
+    mu = float(np.trace(sample_cov)) / float(p)
+    delta2 = float(np.sum(sample_cov * sample_cov) - 2.0 * mu * np.trace(sample_cov) + p * mu * mu) / float(p)
+    row_norm2 = np.sum(xc * xc, axis=1)
+    beta2 = max(0.0, (float(np.mean(row_norm2 ** 2)) - float(np.sum(sample_cov * sample_cov))) / float(n * p))
+    shrinkage = 1.0 if delta2 <= 1e-18 else min(1.0, beta2 / delta2)
+    cov = (1.0 - shrinkage) * sample_cov + shrinkage * mu * np.eye(p, dtype=np.float64)
+    try:
+        return np.linalg.inv(cov)
+    except np.linalg.LinAlgError:
+        return np.linalg.pinv(cov)
+
+
+def _roc_auc_binary(y_true: np.ndarray, scores: np.ndarray) -> float:
+    pos = np.asarray(y_true, dtype=np.int64) == 1
+    n_pos = int(pos.sum())
+    n_neg = int((~pos).sum())
+    if n_pos == 0 or n_neg == 0:
+        return 0.0
+    ranks = rankdata(np.asarray(scores, dtype=np.float64), method='average')
+    return float((float(ranks[pos].sum()) - n_pos * (n_pos + 1) / 2.0) / float(n_pos * n_neg))
+
+
+def _fit_centroids_and_precision(
+    z_in: np.ndarray,
+    y_in: np.ndarray,
+    w_l2_n: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
+    centroids = w_l2_n.copy()
+    num_l2 = int(centroids.shape[0])
+    for c in range(num_l2):
+        mc = y_in == c
+        if int(mc.sum()) >= 3:
+            mu_c = _l2_normalize(z_in[mc].mean(axis=0))
+            centroids[c] = _l2_normalize(0.5 * centroids[c] + 0.5 * mu_c)
+    if len(z_in) >= 4:
+        lw_precision = _fit_lw_precision(z_in - centroids[y_in])
+    else:
+        lw_precision = np.eye(centroids.shape[1], dtype=np.float64)
+    return centroids, lw_precision
+
+
+def _min_mahalanobis(z_eval: np.ndarray, centroids: np.ndarray, precision: np.ndarray) -> np.ndarray:
+    z_p = z_eval @ precision
+    c_p = centroids @ precision
+    d2 = np.maximum(
+        0.0,
+        (z_p * z_eval).sum(axis=1, keepdims=True)
+        + (c_p * centroids).sum(axis=1, keepdims=True).T
+        - 2.0 * (z_p @ centroids.T),
+    )
+    return np.sqrt(d2.min(axis=1))
+
+
 def fit_acl_calibration(
     l2_logits: np.ndarray,
     l1_logits: np.ndarray,
@@ -65,7 +127,7 @@ def fit_acl_calibration(
     w_l2: np.ndarray,
     w_oot: np.ndarray,
     parent_l1_idx: np.ndarray | list[int],
-    num_ind: int = len(INDUSTRY_LABELS),
+    num_ind: int = NUM_INDUSTRY_LABELS,
     cal_t1: float = 1.0,
     cal_t2: float = 1.0,
     cal_alpha: float = 0.0,
@@ -73,7 +135,7 @@ def fit_acl_calibration(
     default_alpha: float = 0.08,
     ind_l1_conflict_thr: float = 0.05,
 ) -> tuple[dict[str, np.ndarray], dict]:
-    """Fit Split Conformal quantiles, Ledoit-Wolf Hybrid OSR, and P(L1|Industry) on a dev split."""
+    """Fit Split Conformal quantiles, OOF Ledoit-Wolf Hybrid OSR, and P(L1|Industry) on a dev split."""
     l2_arr = np.asarray(l2_logits, dtype=np.float64)
     l1_arr = np.asarray(l1_logits, dtype=np.float64)
     z_arr = _l2_normalize(z_doc)
@@ -107,47 +169,66 @@ def fit_acl_calibration(
         q_val = float(np.quantile(cal_scores, level, method='higher'))
         quantiles[f'{float(a):g}'] = round(q_val, 6)
 
-    # Zero-retrain Hybrid OSR: shrunk L2 centroids + Ledoit-Wolf precision + Energy + Spherical margin
-    centroids = w_l2_n.copy()
+    # Full-dev centroids & precision for serving, plus strict out-of-fold (OOF) Mahalanobis for OSR fitting
     z_in = z_arr[in_dev]
     y_in = y_arr[in_dev]
-    for c in range(num_l2):
-        mc = y_in == c
-        if int(mc.sum()) >= 3:
-            mu_c = _l2_normalize(z_in[mc].mean(axis=0))
-            centroids[c] = _l2_normalize(0.5 * centroids[c] + 0.5 * mu_c)
+    centroids, lw_precision = _fit_centroids_and_precision(z_in, y_in, w_l2_n)
 
-    if n_cal >= 4:
-        lw_precision = LedoitWolf().fit(z_in - centroids[y_in]).precision_
+    in_indices = np.where(in_dev)[0]
+    oot_indices = np.where(~in_dev)[0]
+    n_folds = min(5, n_cal) if n_cal >= 8 else (min(n_cal, 3) if n_cal >= 4 else 0)
+    maha_oof = np.zeros(len(y_arr), dtype=np.float64)
+    if n_folds >= 2:
+        sorted_in = np.asarray(sorted(in_indices.tolist(), key=lambda idx: (int(y_arr[idx]), int(idx))), dtype=np.int64)
+        fold_of = {int(idx): pos % n_folds for pos, idx in enumerate(sorted_in)}
+        oot_maha_acc = np.zeros(len(oot_indices), dtype=np.float64)
+        for fold in range(n_folds):
+            val_idx = np.asarray([idx for idx in sorted_in if fold_of[int(idx)] == fold], dtype=np.int64)
+            tr_idx = np.asarray([idx for idx in sorted_in if fold_of[int(idx)] != fold], dtype=np.int64)
+            c_f, prec_f = _fit_centroids_and_precision(z_arr[tr_idx], y_arr[tr_idx], w_l2_n)
+            maha_oof[val_idx] = _min_mahalanobis(z_arr[val_idx], c_f, prec_f)
+            if oot_indices.size > 0:
+                oot_maha_acc += _min_mahalanobis(z_arr[oot_indices], c_f, prec_f)
+        if oot_indices.size > 0:
+            maha_oof[oot_indices] = oot_maha_acc / float(n_folds)
     else:
-        lw_precision = np.eye(centroids.shape[1], dtype=np.float64)
+        maha_oof = _min_mahalanobis(z_arr, centroids, lw_precision)
 
-    z_p = z_arr @ lw_precision
-    c_p = centroids @ lw_precision
-    d2 = np.maximum(
-        0.0,
-        (z_p * z_arr).sum(axis=1, keepdims=True)
-        + (c_p * centroids).sum(axis=1, keepdims=True).T
-        - 2.0 * (z_p @ centroids.T),
-    )
-    maha_min = np.sqrt(d2.min(axis=1))
     unscaled_energy = -_logsumexp(l2_arr[:, :num_l2], axis=1, keepdims=False)
     sph_oot_margin = (z_arr @ w_oot_n.T).max(axis=1) - (z_arr @ w_l2_n.T).max(axis=1)
     p_oot = probs[:, num_l2] if has_oot_col else np.zeros(len(y_arr), dtype=np.float64)
 
-    X_osr = np.column_stack([maha_min, unscaled_energy, sph_oot_margin, p_oot])
+    X_osr = np.column_stack([maha_oof, unscaled_energy, sph_oot_margin, p_oot])
     osr_mu = X_osr.mean(axis=0)
     osr_sd = np.maximum(1e-6, X_osr.std(axis=0))
     X_osr_std = (X_osr - osr_mu) / osr_sd
 
     y_oot = (y_arr == num_l2).astype(np.int64)
-    if int(y_oot.sum()) >= 1 and int((1 - y_oot).sum()) >= 1:
-        clf_osr = LogisticRegression(C=0.5, class_weight='balanced', max_iter=500)
-        clf_osr.fit(X_osr_std, y_oot)
-        osr_coef = clf_osr.coef_[0].astype(np.float64)
-        osr_intercept = np.asarray([float(clf_osr.intercept_[0])], dtype=np.float64)
-        osr_scores = clf_osr.decision_function(X_osr_std)
-        dev_auroc = float(roc_auc_score(y_oot, osr_scores))
+    n_pos = int(y_oot.sum())
+    n_neg = int((1 - y_oot).sum())
+    if n_pos >= 1 and n_neg >= 1:
+        n_total = float(len(y_oot))
+        weights = np.where(y_oot == 1, n_total / (2.0 * n_pos), n_total / (2.0 * n_neg))
+        y_signed = np.where(y_oot == 1, 1.0, -1.0)
+        inv_c = 2.0  # L2 penalty matching LogisticRegression(C=0.5)
+
+        def _loss_and_grad(params: np.ndarray) -> tuple[float, np.ndarray]:
+            coef = params[:4]
+            intercept = float(params[4])
+            margins = X_osr_std @ coef + intercept
+            loss = float(np.sum(weights * np.logaddexp(0.0, -y_signed * margins)) + 0.5 * inv_c * np.sum(coef * coef))
+            factor = weights * (-y_signed) / (1.0 + np.exp(np.clip(y_signed * margins, -50.0, 50.0)))
+            grad_coef = X_osr_std.T @ factor + inv_c * coef
+            grad_intercept = float(np.sum(factor))
+            return loss, np.concatenate([grad_coef, [grad_intercept]])
+
+        x0 = np.asarray([0.5, 0.25, 0.25, 0.25, 0.0], dtype=np.float64)
+        bounds = [(0.0, None)] * 4 + [(None, None)]
+        opt = minimize(_loss_and_grad, x0, method='L-BFGS-B', jac=True, bounds=bounds)
+        osr_coef = np.maximum(0.0, np.asarray(opt.x[:4], dtype=np.float64))
+        osr_intercept = np.asarray([float(opt.x[4])], dtype=np.float64)
+        osr_scores = X_osr_std @ osr_coef + osr_intercept[0]
+        dev_auroc = _roc_auc_binary(y_oot, osr_scores)
     else:
         osr_coef = np.asarray([1.5, 0.5, 0.5, 0.25], dtype=np.float64)
         osr_intercept = np.asarray([0.0], dtype=np.float64)
@@ -191,6 +272,9 @@ def fit_acl_calibration(
             'dev_auroc': round(dev_auroc, 4),
             'n_dev_oot': int(y_oot.sum()),
             'feature_names': ['mahalanobis', 'energy', 'spherical_oot_margin', 'p_oot'],
+            'calibration_method': 'oof_cv',
+            'oof_folds': int(n_folds),
+            'coef_nonnegative': True,
         },
         'multiview_calibration': {
             'ind_l1_conflict_thr': float(ind_l1_conflict_thr),
@@ -219,7 +303,11 @@ def calibrate_onnx_bundle_on_dev(
 ) -> dict:
     """Run exported INT8 ONNX model over ``dev`` rows, fit ACL calibration, and write into bundle."""
     import onnxruntime as ort
+    import torch
     from tokenizers import Tokenizer
+
+    from model_v95_tier1 import INDUSTRY_LABELS
+    from raw_chunker_v9 import MAX_WINDOWS_V9_INFER, WINDOW_OVERLAP_CHARS_V9
 
     _ensure_pipelines_on_path()
     from xdata_pipeline.cleaning.onnx_raw_windows import pack_raw_job_windows_v9
