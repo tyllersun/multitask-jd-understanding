@@ -28,6 +28,61 @@ from paths import resolve_model_root, resolve_pipelines_root
 
 ROOT = resolve_model_root(__file__)
 NUM_INDUSTRY_LABELS = 18
+_COLLAPSED_OOT_L2_COS_MAX = 0.90
+
+
+def _valid_oot_proto_mask(w_l2_n: np.ndarray, w_oot_n: np.ndarray) -> np.ndarray:
+    """Return boolean mask of OOT prototypes that have not collapsed onto an in-taxonomy role."""
+    if w_oot_n.ndim != 2 or w_l2_n.ndim != 2 or w_oot_n.shape[0] == 0 or w_l2_n.shape[0] == 0:
+        return np.ones((w_oot_n.shape[0],), dtype=bool) if w_oot_n.ndim == 2 else np.zeros((0,), dtype=bool)
+    return (w_oot_n @ w_l2_n.T).max(axis=1) < _COLLAPSED_OOT_L2_COS_MAX
+
+
+def _sanitize_collapsed_oot_logits(
+    l2_arr: np.ndarray,
+    l1_arr: np.ndarray,
+    z_arr: np.ndarray,
+    w_l2_n: np.ndarray,
+    w_oot_n: np.ndarray,
+    valid_oot: np.ndarray,
+    num_l1: int,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Recompute OOT logits from non-collapsed OOT prototypes using exact per-row spherical scale."""
+    num_l2 = int(w_l2_n.shape[0])
+    if valid_oot.all() or not valid_oot.any() or l2_arr.shape[1] <= num_l2:
+        return l2_arr, l1_arr
+
+    l2_eff = np.array(l2_arr, copy=True)
+    l1_eff = np.array(l1_arr, copy=True)
+    has_l1_oot = l1_arr.shape[1] > num_l1
+    cos_l2_all = z_arr @ w_l2_n.T
+    cos_oot_all = z_arr @ w_oot_n.T
+    cos_oot_orig = cos_oot_all.max(axis=1)
+    cos_oot_clean = cos_oot_all[:, valid_oot].max(axis=1)
+
+    for i in range(len(l2_eff)):
+        c_orig = float(cos_oot_orig[i])
+        c_clean = float(cos_oot_clean[i])
+        if c_clean >= c_orig - 1e-6:
+            continue
+        cos_l2 = cos_l2_all[i]
+        denom = float(np.dot(cos_l2, cos_l2))
+        if denom <= 1e-9:
+            continue
+        scale_l2 = float(np.dot(l2_eff[i, :num_l2], cos_l2) / denom)
+        if not np.isfinite(scale_l2) or not (0.1 <= scale_l2 <= 128.0):
+            continue
+        if abs(float(l2_eff[i, num_l2]) - scale_l2 * c_orig) > 1.0:
+            continue
+        l2_eff[i, num_l2] = scale_l2 * c_clean
+        if has_l1_oot:
+            scale_l1 = scale_l2
+            if abs(c_orig) > 0.05:
+                cand_s1 = float(l1_eff[i, num_l1]) / c_orig
+                if np.isfinite(cand_s1) and 0.1 <= cand_s1 <= 128.0:
+                    scale_l1 = cand_s1
+            l1_eff[i, num_l1] = scale_l1 * c_clean
+    return l2_eff, l1_eff
 
 
 def _logsumexp(x: np.ndarray, axis: int = -1, keepdims: bool = True) -> np.ndarray:
@@ -150,11 +205,20 @@ def fit_acl_calibration(
     if len(parents) != num_l2:
         raise ValueError(f'parent_l1_idx length ({len(parents)}) != num_l2 ({num_l2})')
 
+    valid_oot = _valid_oot_proto_mask(w_l2_n, w_oot_n)
+    collapsed_idx = [int(i) for i in np.where(~valid_oot)[0]]
+    w_oot_eff = w_oot_n[valid_oot] if (collapsed_idx and valid_oot.any()) else w_oot_n
+
     has_oot_col = l2_arr.shape[1] > num_l2
+    l2_eff, l1_eff = (
+        _sanitize_collapsed_oot_logits(l2_arr, l1_arr, z_arr, w_l2_n, w_oot_n, valid_oot, num_l1)
+        if has_oot_col and collapsed_idx and valid_oot.any()
+        else (l2_arr, l1_arr)
+    )
     parents_ext = np.append(parents, num_l1) if has_oot_col else parents
     t2_safe = max(0.05, float(cal_t2))
     t1_safe = max(0.05, float(cal_t1))
-    joint = _log_softmax(l2_arr / t2_safe) + float(cal_alpha) * _log_softmax(l1_arr / t1_safe)[:, parents_ext]
+    joint = _log_softmax(l2_eff / t2_safe) + float(cal_alpha) * _log_softmax(l1_eff / t1_safe)[:, parents_ext]
     probs = np.exp(_log_softmax(joint))
 
     in_dev = (y_arr >= 0) & (y_arr < num_l2)
@@ -194,8 +258,8 @@ def fit_acl_calibration(
     else:
         maha_oof = _min_mahalanobis(z_arr, centroids, lw_precision)
 
-    unscaled_energy = -_logsumexp(l2_arr[:, :num_l2], axis=1, keepdims=False)
-    sph_oot_margin = (z_arr @ w_oot_n.T).max(axis=1) - (z_arr @ w_l2_n.T).max(axis=1)
+    unscaled_energy = -_logsumexp(l2_eff[:, :num_l2], axis=1, keepdims=False)
+    sph_oot_margin = (z_arr @ w_oot_eff.T).max(axis=1) - (z_arr @ w_l2_n.T).max(axis=1)
     p_oot = probs[:, num_l2] if has_oot_col else np.zeros(len(y_arr), dtype=np.float64)
 
     X_osr = np.column_stack([maha_oof, unscaled_energy, sph_oot_margin, p_oot])
@@ -275,6 +339,7 @@ def fit_acl_calibration(
             'calibration_method': 'oof_cv',
             'oof_folds': int(n_folds),
             'coef_nonnegative': True,
+            'collapsed_oot_proto_indices': collapsed_idx,
         },
         'multiview_calibration': {
             'ind_l1_conflict_thr': float(ind_l1_conflict_thr),

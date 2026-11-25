@@ -143,6 +143,50 @@ class AclCalibrationTests(unittest.TestCase):
         scores = np.array([0.1, 0.4, 0.35, 0.8, 0.9])
         self.assertAlmostEqual(_roc_auc_binary(y, scores), 5.0 / 6.0, places=6)
 
+    def test_collapsed_oot_prototype_is_masked_and_preserves_conformal_quantiles(self):
+        rng = np.random.default_rng(42)
+        num_l2, dim = 6, 32
+        w_l2 = np.eye(num_l2, dim, dtype=np.float64)
+        # Proto 0 is copied directly from class 0 (collapsed); Proto 1 is genuinely orthogonal OOT
+        w_oot = np.zeros((2, dim), dtype=np.float64)
+        w_oot[0] = w_l2[0]
+        w_oot[1, -1] = 1.0
+
+        num_l1 = 3
+        parent_l1_idx = [i % num_l1 for i in range(num_l2)]
+        n_in, n_oot = 120, 12
+        y_in = np.asarray([i % num_l2 for i in range(n_in)], dtype=np.int64)
+        z_in = _l2_normalize(w_l2[y_in] + rng.normal(scale=0.12, size=(n_in, dim)))
+        z_oot = _l2_normalize(np.tile(w_oot[1], (n_oot, 1)) + rng.normal(scale=0.12, size=(n_oot, dim)))
+        z = np.vstack([z_in, z_oot])
+        y = np.concatenate([y_in, np.full(n_oot, num_l2, dtype=np.int64)])
+
+        scale_l2, scale_l1 = 10.0, 8.0
+        l2 = np.zeros((len(y), num_l2 + 1), dtype=np.float64)
+        l2[:, :num_l2] = (z @ w_l2.T) * scale_l2
+        l2[:, num_l2] = (z @ w_oot.T).max(axis=1) * scale_l2
+
+        l1 = np.full((len(y), num_l1 + 1), -2.0, dtype=np.float64)
+        for idx in range(n_in):
+            l1[idx, parent_l1_idx[y_in[idx]]] = scale_l1
+        l1[:, num_l1] = (z @ w_oot.T).max(axis=1) * scale_l1
+        ind = rng.normal(size=(len(y), 18))
+
+        arrays, meta = fit_acl_calibration(
+            l2,
+            l1,
+            z,
+            ind,
+            y,
+            w_l2=w_l2,
+            w_oot=w_oot,
+            parent_l1_idx=parent_l1_idx,
+        )
+        self.assertEqual(meta['osr_calibration']['collapsed_oot_proto_indices'], [0])
+        self.assertEqual(arrays['w_oot'].shape, w_oot.shape)
+        self.assertLess(meta['conformal']['quantiles']['0.08'], 0.25)
+        self.assertGreater(meta['osr_calibration']['dev_auroc'], 0.90)
+
 
 if __name__ == '__main__':
     unittest.main()
