@@ -13,7 +13,9 @@ Implements the complete closed-loop data & model iteration cycle for XData:
 """
 from __future__ import annotations
 
+import gzip
 import hashlib
+import json
 import os
 import random
 import re
@@ -168,6 +170,97 @@ def norm_company(name: str | None) -> str:
     return re.sub(r'(股份有限公司|有限公司|企業社|工作室|科技|co\.?,?\s*ltd\.?|inc\.?|corp\.?)$', '', s).strip()
 
 
+_KG_SUFFIX_RE = re.compile(r'(股份有限公司|有限公司|股份公司|公司|集團)$')
+
+
+def _kg_norm_surface(name: str | None) -> str:
+    s = (name or '').strip().replace('臺', '台')
+    return re.sub(r'\s+', '', s).lower()
+
+
+def _kg_norm_basic(name: str | None) -> str:
+    s = (name or '').strip().replace('臺', '台')
+    if '_' in s:
+        s = s.split('_', 1)[1].strip()
+    s = re.sub(r'\s+', '', s).lower()
+    return _KG_SUFFIX_RE.sub('', s)
+
+
+class KgCompanyResolver:
+    """Optional fail-open KG entity & corporate-group resolver for zero-leakage holdout guarding."""
+
+    def __init__(
+        self,
+        *,
+        exact_map: dict[str, str] | None = None,
+        norm_map: dict[str, str] | None = None,
+        basic_map: dict[str, str] | None = None,
+        company_group: dict[str, str] | None = None,
+        agency_company_ids: frozenset[str] | set[str] | None = None,
+    ):
+        self.exact_map = exact_map or {}
+        self.norm_map = norm_map or {}
+        self.basic_map = basic_map or {}
+        self.company_group = company_group or {}
+        self.agency_company_ids = frozenset(agency_company_ids or ())
+
+    @classmethod
+    def empty(cls) -> KgCompanyResolver:
+        return cls()
+
+    @property
+    def is_empty(self) -> bool:
+        return not (self.exact_map or self.norm_map or self.basic_map)
+
+    @classmethod
+    def from_dict(cls, payload: dict) -> KgCompanyResolver:
+        if not isinstance(payload, dict) or payload.get('schema_version') != 1:
+            return cls.empty()
+        return cls(
+            exact_map={str(k): str(v) for k, v in (payload.get('exact_map') or {}).items() if k and v},
+            norm_map={str(k): str(v) for k, v in (payload.get('norm_map') or {}).items() if k and v},
+            basic_map={str(k): str(v) for k, v in (payload.get('basic_map') or {}).items() if k and v},
+            company_group={str(k): str(v) for k, v in (payload.get('company_group') or {}).items() if k and v},
+            agency_company_ids=frozenset(str(x) for x in (payload.get('agency_company_ids') or ()) if x),
+        )
+
+    @classmethod
+    def from_file(cls, path: str | Path | None) -> KgCompanyResolver:
+        if not path:
+            return cls.empty()
+        p = Path(path).expanduser()
+        if not p.is_file():
+            return cls.empty()
+        try:
+            raw = p.read_bytes()
+            text = gzip.decompress(raw).decode('utf-8') if p.name.endswith('.gz') else raw.decode('utf-8')
+            return cls.from_dict(json.loads(text))
+        except Exception:
+            return cls.empty()
+
+    def resolve_company_id(self, company_name: str | None) -> str | None:
+        s = (company_name or '').strip()
+        if not s or self.is_empty:
+            return None
+        if s in self.exact_map:
+            return self.exact_map[s]
+        ns = _kg_norm_surface(s)
+        if ns in self.norm_map:
+            return self.norm_map[ns]
+        nb = _kg_norm_basic(s)
+        if len(nb) >= 2 and nb in self.basic_map:
+            return self.basic_map[nb]
+        return None
+
+    def is_agency(self, company_id: str | None) -> bool:
+        return bool(company_id and company_id in self.agency_company_ids)
+
+    def resolve_group_id(self, company_id: str | None) -> str:
+        if not company_id or company_id in self.agency_company_ids:
+            return ''
+        return self.company_group.get(company_id, '')
+
+
 @dataclass
 class PromotionGateResult:
     passed: bool
@@ -268,12 +361,44 @@ class ActiveLearningFlywheel:
         *,
         max_per_company_per_cycle: int = 2,
         simhash_max_hamming: int = 4,
+        kg_resolver: KgCompanyResolver | None = None,
+        locked_holdout_company_ids: set[str] | None = None,
+        locked_holdout_group_ids: set[str] | None = None,
+        block_same_group_holdout: bool = True,
     ):
+        self.kg_resolver = kg_resolver if kg_resolver is not None else KgCompanyResolver.empty()
+        self.block_same_group_holdout = bool(block_same_group_holdout)
         self.locked_holdout_companies = {norm_company(c) for c in locked_holdout_companies if norm_company(c)}
+        self.locked_holdout_company_ids = {str(c) for c in (locked_holdout_company_ids or ()) if c}
+        self.locked_holdout_group_ids = {str(g) for g in (locked_holdout_group_ids or ()) if g}
+        if not self.kg_resolver.is_empty:
+            for raw_name in locked_holdout_companies:
+                cid = self.kg_resolver.resolve_company_id(raw_name)
+                if cid:
+                    self.locked_holdout_company_ids.add(cid)
+                    if self.block_same_group_holdout:
+                        gid = self.kg_resolver.resolve_group_id(cid)
+                        if gid:
+                            self.locked_holdout_group_ids.add(gid)
         self.existing_train_counts = Counter(existing_train_counts)
         self.sim_index: dict[tuple[int, int], list[int]] = existing_simhash_index if existing_simhash_index is not None else {}
         self.max_per_company = max_per_company_per_cycle
         self.max_hamming = simhash_max_hamming
+
+    def _check_holdout_and_key(self, rec: dict) -> tuple[str | None, str]:
+        raw_name = rec.get('company_name') or rec.get('company_name_norm')
+        co = norm_company(raw_name)
+        if co and co in self.locked_holdout_companies:
+            return 'locked_holdout_company', ''
+        cid = self.kg_resolver.resolve_company_id(raw_name) if not self.kg_resolver.is_empty else None
+        if cid:
+            if cid in self.locked_holdout_company_ids:
+                return 'locked_holdout_kg_company', ''
+            if self.block_same_group_holdout:
+                gid = self.kg_resolver.resolve_group_id(cid)
+                if gid and gid in self.locked_holdout_group_ids:
+                    return 'locked_holdout_kg_group', ''
+        return None, (cid or co)
 
     def _is_near_dup(self, text: str) -> tuple[bool, int]:
         h = _simhash64(text)
@@ -357,17 +482,17 @@ class ActiveLearningFlywheel:
             if tier in EXCLUDED_SUPERVISION_TIERS or (src not in VALID_TEACHER_SOURCES and tier not in VALID_TEACHER_TIERS):
                 dropped['non_teacher_source'] += 1
                 continue
-            # 2. Immutable holdout company guard
-            co = norm_company(rec.get('company_name'))
-            if co and co in self.locked_holdout_companies:
-                dropped['locked_holdout_company'] += 1
+            # 2. Immutable holdout company / KG entity / corporate-group guard
+            block_reason, co_key = self._check_holdout_and_key(rec)
+            if block_reason is not None:
+                dropped[block_reason] += 1
                 continue
             score = (
                 self.score_multitask_candidate(nrec)
                 if ('al_uncertainty' in nrec or 'supervision_tier' in nrec)
                 else self.score_candidate(nrec)
             )
-            scored.append((score, co, rec))
+            scored.append((score, co_key, rec))
 
         scored.sort(key=lambda x: -x[0])
         selected: list[dict] = []
@@ -416,9 +541,9 @@ class ActiveLearningFlywheel:
         qf_pool: list[tuple[str, dict]] = []
 
         for rec in records:
-            co = norm_company(rec.get('company_name') or rec.get('company_name_norm'))
-            if co and co in self.locked_holdout_companies:
-                dropped['locked_holdout_company'] += 1
+            block_reason, co = self._check_holdout_and_key(rec)
+            if block_reason is not None:
+                dropped[block_reason] += 1
                 continue
 
             nrec = _normalize_sidecar_record(rec)
