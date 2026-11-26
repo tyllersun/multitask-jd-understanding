@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import sys
 import time
 from pathlib import Path
@@ -172,6 +173,141 @@ def _min_mahalanobis(z_eval: np.ndarray, centroids: np.ndarray, precision: np.nd
     return np.sqrt(d2.min(axis=1))
 
 
+def build_role_skill_pmi_matrix(
+    role_skill_counts: dict[str, dict[str, int]] | list[dict],
+    l2_labels: list[str] | tuple[str, ...],
+) -> tuple[np.ndarray, list[str]]:
+    """Build smoothed PMI matrix of shape (num_l2, num_skills) from KG role-skill counts."""
+    role_to_idx = {str(r): i for i, r in enumerate(l2_labels)}
+    pair_counts: dict[tuple[int, str], int] = {}
+    role_totals = np.zeros(len(l2_labels), dtype=np.float64)
+    skill_totals: dict[str, float] = {}
+
+    if isinstance(role_skill_counts, dict):
+        items = (
+            (rid, sk, cnt)
+            for rid, sk_map in role_skill_counts.items()
+            if isinstance(sk_map, dict)
+            for sk, cnt in sk_map.items()
+        )
+    else:
+        items = (
+            (row.get('role_id'), row.get('canonical_name') or row.get('skill'), row.get('job_count', 0))
+            for row in role_skill_counts
+            if isinstance(row, dict)
+        )
+
+    for rid, sk_raw, cnt_raw in items:
+        ridx = role_to_idx.get(str(rid or '').strip())
+        sk = str(sk_raw or '').strip().lower()
+        cnt = int(cnt_raw or 0)
+        if ridx is None or not sk or cnt <= 0:
+            continue
+        pair_counts[(ridx, sk)] = pair_counts.get((ridx, sk), 0) + cnt
+        role_totals[ridx] += cnt
+        skill_totals[sk] = skill_totals.get(sk, 0.0) + cnt
+
+    skill_names = sorted(skill_totals.keys())
+    if not skill_names:
+        return np.zeros((len(l2_labels), 0), dtype=np.float32), []
+
+    skill_to_idx = {sk: i for i, sk in enumerate(skill_names)}
+    pmi = np.zeros((len(l2_labels), len(skill_names)), dtype=np.float64)
+    grand_total = max(1.0, float(sum(skill_totals.values())))
+    vocab_sz = float(len(skill_names))
+    for ridx in range(len(l2_labels)):
+        r_denom = role_totals[ridx] + 0.5 * vocab_sz
+        for sk, sidx in skill_to_idx.items():
+            c = pair_counts.get((ridx, sk), 0)
+            p_s_given_r = (c + 0.5) / r_denom
+            p_s = (skill_totals[sk] + 0.5) / (grand_total + 0.5 * vocab_sz)
+            pmi[ridx, sidx] = math.log(p_s_given_r / p_s)
+    return pmi.astype(np.float32), skill_names
+
+
+def compute_lexicon_skill_osr_features(
+    titles: list[str | None],
+    bodies: list[str | None],
+    pred_l2_idx: np.ndarray | list[int],
+    conformal_sets_idx: list[list[int]] | None,
+    pos_lexicon: dict,
+    pmi_matrix: np.ndarray,
+    skill_names: list[str] | tuple[str, ...],
+) -> np.ndarray:
+    """Compute non-circular [skill_compat_top1, skill_compat_max_cset, n_matched_lex_skills] from JD text."""
+    n = len(titles)
+    out = np.zeros((n, 3), dtype=np.float64)
+    if n == 0 or pmi_matrix.ndim != 2 or pmi_matrix.shape[1] == 0:
+        return out
+
+    skill_to_idx = {str(s).strip().lower(): i for i, s in enumerate(skill_names) if str(s).strip()}
+    ascii_to_idx: dict[str, int] = {}
+    cjk_to_idx: dict[str, int] = {}
+    for term, info in (pos_lexicon or {}).items():
+        cname = str((info or {}).get('canonical_name') or term).strip().lower()
+        sidx = skill_to_idx.get(cname)
+        if sidx is None:
+            continue
+        t = str(term).strip().lower()
+        if len(t) < 2 and t not in ('c', 'r'):
+            continue
+        if re.search(r'[\u4e00-\u9fff]', t):
+            cjk_to_idx[t] = sidx
+        elif len(t) >= 2:
+            ascii_to_idx[t] = sidx
+    for cname, sidx in skill_to_idx.items():
+        if re.search(r'[\u4e00-\u9fff]', cname):
+            cjk_to_idx.setdefault(cname, sidx)
+        elif len(cname) >= 2:
+            ascii_to_idx.setdefault(cname, sidx)
+
+    asc_re = (
+        re.compile(
+            r'(?<![a-z0-9_+#.])(?:'
+            + '|'.join(re.escape(t) for t in sorted(ascii_to_idx, key=len, reverse=True))
+            + r')(?![a-z0-9_+#.])'
+        )
+        if ascii_to_idx
+        else None
+    )
+    cjk_re = (
+        re.compile('|'.join(re.escape(t) for t in sorted(cjk_to_idx, key=len, reverse=True)))
+        if cjk_to_idx
+        else None
+    )
+    num_roles = int(pmi_matrix.shape[0])
+
+    for i in range(n):
+        txt = f'{titles[i] or ""}\n{bodies[i] or ""}'.lower()
+        matched: set[int] = set()
+        if asc_re is not None:
+            for m in asc_re.finditer(txt):
+                idx = ascii_to_idx.get(m.group(0))
+                if idx is not None:
+                    matched.add(idx)
+        if cjk_re is not None:
+            for m in cjk_re.finditer(txt):
+                idx = cjk_to_idx.get(m.group(0))
+                if idx is not None:
+                    matched.add(idx)
+        out[i, 2] = float(len(matched))
+        if not matched:
+            continue
+
+        def _compat(ridx: int) -> float:
+            if not (0 <= ridx < num_roles):
+                return 0.0
+            vals = sorted((float(pmi_matrix[ridx, s]) for s in matched), reverse=True)[:5]
+            return float(sum(vals) / math.sqrt(len(vals))) if vals else 0.0
+
+        r_top1 = int(pred_l2_idx[i])
+        top1_score = _compat(r_top1)
+        out[i, 0] = top1_score
+        cset = conformal_sets_idx[i] if conformal_sets_idx is not None and i < len(conformal_sets_idx) else [r_top1]
+        out[i, 1] = max((_compat(int(r)) for r in cset), default=top1_score)
+    return out
+
+
 def fit_acl_calibration(
     l2_logits: np.ndarray,
     l1_logits: np.ndarray,
@@ -189,6 +325,9 @@ def fit_acl_calibration(
     alphas: tuple[float, ...] = (0.05, 0.08, 0.10, 0.12),
     default_alpha: float = 0.08,
     ind_l1_conflict_thr: float = 0.05,
+    skill_osr_features: np.ndarray | None = None,
+    osr_skill_role_pmi: np.ndarray | None = None,
+    osr_skill_names: list[str] | tuple[str, ...] | None = None,
 ) -> tuple[dict[str, np.ndarray], dict]:
     """Fit Split Conformal quantiles, OOF Ledoit-Wolf Hybrid OSR, and P(L1|Industry) on a dev split."""
     l2_arr = np.asarray(l2_logits, dtype=np.float64)
@@ -262,7 +401,18 @@ def fit_acl_calibration(
     sph_oot_margin = (z_arr @ w_oot_eff.T).max(axis=1) - (z_arr @ w_l2_n.T).max(axis=1)
     p_oot = probs[:, num_l2] if has_oot_col else np.zeros(len(y_arr), dtype=np.float64)
 
-    X_osr = np.column_stack([maha_oof, unscaled_energy, sph_oot_margin, p_oot])
+    base_cols = [maha_oof, unscaled_energy, sph_oot_margin, p_oot]
+    osr_feature_names = ['mahalanobis', 'energy', 'spherical_oot_margin', 'p_oot']
+    if skill_osr_features is not None:
+        sk_arr = np.asarray(skill_osr_features, dtype=np.float64)
+        if sk_arr.shape != (len(y_arr), 3):
+            raise ValueError(f'skill_osr_features shape {sk_arr.shape} != ({len(y_arr)}, 3)')
+        # Negate compatibility/counts so higher = higher OOT risk, matching coef >= 0 gate.
+        base_cols.extend([-sk_arr[:, 0], -sk_arr[:, 1], -sk_arr[:, 2]])
+        osr_feature_names.extend(['neg_skill_compat_top1', 'neg_skill_compat_max_cset', 'neg_n_matched_lex_skills'])
+
+    X_osr = np.column_stack(base_cols)
+    n_osr_feat = int(X_osr.shape[1])
     osr_mu = X_osr.mean(axis=0)
     osr_sd = np.maximum(1e-6, X_osr.std(axis=0))
     X_osr_std = (X_osr - osr_mu) / osr_sd
@@ -277,8 +427,8 @@ def fit_acl_calibration(
         inv_c = 2.0  # L2 penalty matching LogisticRegression(C=0.5)
 
         def _loss_and_grad(params: np.ndarray) -> tuple[float, np.ndarray]:
-            coef = params[:4]
-            intercept = float(params[4])
+            coef = params[:n_osr_feat]
+            intercept = float(params[n_osr_feat])
             margins = X_osr_std @ coef + intercept
             loss = float(np.sum(weights * np.logaddexp(0.0, -y_signed * margins)) + 0.5 * inv_c * np.sum(coef * coef))
             factor = weights * (-y_signed) / (1.0 + np.exp(np.clip(y_signed * margins, -50.0, 50.0)))
@@ -286,15 +436,15 @@ def fit_acl_calibration(
             grad_intercept = float(np.sum(factor))
             return loss, np.concatenate([grad_coef, [grad_intercept]])
 
-        x0 = np.asarray([0.5, 0.25, 0.25, 0.25, 0.0], dtype=np.float64)
-        bounds = [(0.0, None)] * 4 + [(None, None)]
+        x0 = np.asarray([0.5, 0.25, 0.25, 0.25] + [0.25] * (n_osr_feat - 4) + [0.0], dtype=np.float64)
+        bounds = [(0.0, None)] * n_osr_feat + [(None, None)]
         opt = minimize(_loss_and_grad, x0, method='L-BFGS-B', jac=True, bounds=bounds)
-        osr_coef = np.maximum(0.0, np.asarray(opt.x[:4], dtype=np.float64))
-        osr_intercept = np.asarray([float(opt.x[4])], dtype=np.float64)
+        osr_coef = np.maximum(0.0, np.asarray(opt.x[:n_osr_feat], dtype=np.float64))
+        osr_intercept = np.asarray([float(opt.x[n_osr_feat])], dtype=np.float64)
         osr_scores = X_osr_std @ osr_coef + osr_intercept[0]
         dev_auroc = _roc_auc_binary(y_oot, osr_scores)
     else:
-        osr_coef = np.asarray([1.5, 0.5, 0.5, 0.25], dtype=np.float64)
+        osr_coef = np.asarray([1.5, 0.5, 0.5, 0.25] + [0.2] * (n_osr_feat - 4), dtype=np.float64)
         osr_intercept = np.asarray([0.0], dtype=np.float64)
         osr_scores = X_osr_std @ osr_coef + osr_intercept[0]
         dev_auroc = 0.0
@@ -323,6 +473,9 @@ def fit_acl_calibration(
         'osr_intercept': osr_intercept.astype(np.float32),
         'p_l1_given_ind': p_l1_given_ind.astype(np.float32),
     }
+    if osr_skill_role_pmi is not None and osr_skill_names is not None:
+        arrays['osr_skill_role_pmi'] = np.asarray(osr_skill_role_pmi, dtype=np.float32)
+        arrays['osr_skill_names'] = np.asarray([str(s) for s in osr_skill_names])
     meta = {
         'acl_calibration_file': 'acl_calibration.npz',
         'conformal': {
@@ -335,7 +488,7 @@ def fit_acl_calibration(
             'thr_90ret': round(osr_thr_90ret, 6),
             'dev_auroc': round(dev_auroc, 4),
             'n_dev_oot': int(y_oot.sum()),
-            'feature_names': ['mahalanobis', 'energy', 'spherical_oot_margin', 'p_oot'],
+            'feature_names': osr_feature_names,
             'calibration_method': 'oof_cv',
             'oof_folds': int(n_folds),
             'coef_nonnegative': True,
@@ -365,6 +518,7 @@ def calibrate_onnx_bundle_on_dev(
     batch_size: int = 8,
     threads: int = 4,
     split_name: str = 'dev',
+    role_skill_json: str | Path | None = None,
 ) -> dict:
     """Run exported INT8 ONNX model over ``dev`` rows, fit ACL calibration, and write into bundle."""
     import onnxruntime as ort
@@ -520,12 +674,42 @@ def calibrate_onnx_bundle_on_dev(
         ],
         dtype=np.int64,
     )
+    skill_osr_features = None
+    osr_skill_role_pmi = None
+    osr_skill_names = None
+    if role_skill_json and Path(role_skill_json).is_file():
+        rs_payload = json.loads(Path(role_skill_json).read_text(encoding='utf-8'))
+        pmi_mat, sk_names = build_role_skill_pmi_matrix(rs_payload, l2_labels)
+        if sk_names:
+            pred_top1_idx = np.argmax(l2_logits[:, :num_l2], axis=1)
+            p_l2_dev = _softmax(l2_logits[:, :num_l2] / max(0.05, float(calib.get('t2', 1.0))))
+            csets_idx = [
+                [int(c) for c in np.argsort(-p_l2_dev[ri])[:3] if p_l2_dev[ri, int(c)] >= 0.10]
+                or [int(pred_top1_idx[ri])]
+                for ri in range(n_rows)
+            ]
+            pos_lex = (manifest.get('lexicon') or {}).get('positive_skills') or {}
+            skill_osr_features = compute_lexicon_skill_osr_features(
+                [r.get('title') for r in dev_rows],
+                [r.get('body') for r in dev_rows],
+                pred_top1_idx,
+                csets_idx,
+                pos_lex,
+                pmi_mat,
+                sk_names,
+            )
+            osr_skill_role_pmi = pmi_mat
+            osr_skill_names = sk_names
+
     arrays, meta = fit_acl_calibration(
         l2_logits, l1_logits, z_doc, ind_logits, y_l2,
         w_l2=w_l2, w_oot=w_oot, parent_l1_idx=parent_l1_idx, num_ind=len(ind_labels),
         cal_t1=float(calib.get('t1', 1.0)),
         cal_t2=float(calib.get('t2', 1.0)),
         cal_alpha=float(calib.get('alpha', 0.0)),
+        skill_osr_features=skill_osr_features,
+        osr_skill_role_pmi=osr_skill_role_pmi,
+        osr_skill_names=osr_skill_names,
     )
 
     npz_path = bdir / meta['acl_calibration_file']
@@ -560,11 +744,13 @@ def main() -> None:
     parser.add_argument('--batch-size', type=int, default=8)
     parser.add_argument('--threads', type=int, default=4)
     parser.add_argument('--max-rows', type=int, default=None)
+    parser.add_argument('--role-skill-json', type=Path, default=None)
     args = parser.parse_args()
 
     summary = calibrate_onnx_bundle_on_dev(
         args.bundle_dir, args.dev_jsonl, args.ckpt,
         max_rows=args.max_rows, batch_size=args.batch_size, threads=args.threads,
+        role_skill_json=args.role_skill_json,
     )
     print(json.dumps(summary, indent=2, ensure_ascii=False), flush=True)
 
