@@ -423,13 +423,100 @@ def generate_equations() -> list[Path]:
     return paths
 
 
+def generate_acl_flowchart() -> Path:
+    """Create a mobile-safe PNG closed-loop flowchart for Zero-Gemini ACL."""
+    fig = plt.figure(figsize=(16.0, 6.8), dpi=220)
+    ax = fig.add_axes([0, 0, 1, 1])
+    ax.set_xlim(0, 100)
+    ax.set_ylim(0, 100)
+    ax.axis('off')
+    fig.patch.set_facecolor('#FFFFFF')
+
+    ax.text(
+        50, 95.2,
+        'Zero-Gemini Active Continuous Learning (ACL) Closed-Loop Pipeline',
+        ha='center', va='center', fontsize=15.0, fontweight='bold', color=PALETTE['navy'],
+    )
+
+    def draw_box(cx: float, cy: float, w: float, h: float, title: str, lines: list[str], *, fill: str, edge: str, title_col: str = '#0F172A'):
+        box = FancyBboxPatch(
+            (cx - w / 2, cy - h / 2), w, h,
+            boxstyle='round,pad=0.3,rounding_size=1.4',
+            facecolor=fill, edgecolor=edge, linewidth=1.7, zorder=3,
+        )
+        ax.add_patch(box)
+        total = 1 + len(lines)
+        line_gap = min(4.3, (h - 2.2) / max(total, 1))
+        top_y = cy + (total - 1) * line_gap / 2.0
+        ax.text(cx, top_y, title, ha='center', va='center', fontsize=10.2, fontweight='bold', color=title_col, zorder=4)
+        for idx, txt in enumerate(lines, start=1):
+            ax.text(cx, top_y - idx * line_gap, txt, ha='center', va='center', fontsize=8.6, color='#334155', zorder=4)
+
+    def draw_arrow(x1: float, y1: float, x2: float, y2: float, *, color: str = '#475569', rad: float = 0.0, label: str = '', lx: float = 0, ly: float = 0):
+        ax.annotate(
+            '', xy=(x2, y2), xytext=(x1, y1),
+            arrowprops=dict(
+                arrowstyle='-|>,head_length=0.55,head_width=0.35',
+                color=color, lw=1.8,
+                connectionstyle=f'arc3,rad={rad}',
+            ),
+            zorder=2,
+        )
+        if label:
+            ax.text(lx, ly, label, ha='center', va='center', fontsize=8.2, fontweight='bold', color=color,
+                    bbox=dict(boxstyle='round,pad=0.22', facecolor='#FFFFFF', edgecolor='none', alpha=0.9), zorder=5)
+
+    # Top-left: Checkpoint & Dev Split (shifted right slightly to leave x=0..5 clear for return loop)
+    draw_box(16.5, 77.5, 21.0, 15.0, '768d Native Checkpoint', ['75K / 95K Human AL', 'Weights Frozen for Export'], fill='#EFF6FF', edge='#2563EB', title_col='#1E3A8A')
+    draw_box(16.5, 52.5, 21.0, 15.0, 'Held-Out dev Split (1,098)', ['Zero Company Overlap', 'vs Train / Test / Golden'], fill='#F0FDFA', edge='#0D9488', title_col='#134E4A')
+
+    # Top-mid-left: Export & Calibration
+    draw_box(41.5, 77.5, 20.5, 15.0, 'export_onnx_v97.py', ['Per-Channel Mixed INT8', 'FP32 FFN out.dense & Heads', 'x86 reduce_range=True'], fill='#F8FAFC', edge='#64748B')
+    draw_box(41.5, 52.5, 20.5, 15.0, 'build_v97_acl_calibration.py', ['Split Conformal (LAC)', 'OOF LW-Mahalanobis OSR', 'Multi-View P(L1 | Ind)'], fill='#F8FAFC', edge='#64748B')
+
+    # Top-mid-right: ONNX + ACL Bundle
+    draw_box(65.5, 65.0, 19.0, 18.0, 'Production Bundle', ['xdata_unified_v97_int8.onnx', '+ acl_calibration.npz', '+ model_manifest.json'], fill='#F5F3FF', edge='#7C3AED', title_col='#4C1D95')
+
+    # Top-right: Serving Runtime
+    draw_box(88.5, 65.0, 18.5, 18.0, 'Serving Runtime', ['Singleton Local Accept', 'Same-L1 Hedge / Hybrid OSR', 'Optimistic Partial Commit'], fill='#ECFDF5', edge='#059669', title_col='#064E3B')
+
+    # Bottom row (Right to Left feedback loop)
+    draw_box(88.5, 21.0, 18.5, 16.5, 'ALSidecarLedger', ['Low-Margin + Multi-View', 'OSR Risk Priority Queue', '64-Bit SimHash Filter'], fill='#FFFBEB', edge='#D97706', title_col='#78350F')
+    draw_box(57.0, 21.0, 23.0, 16.5, 'Human Audit / Sheet Clusters', ['Top-50/200/500 Term Clustering', '(41.8x / 21.2x / 12.3x Leverage)', 'Zero-Leakage Verified Labels'], fill='#FEF2F2', edge='#DC2626', title_col='#7F1D1D')
+    draw_box(22.0, 21.0, 27.5, 16.5, 'flywheel_sampler.py', ['KG Entity/Group Holdout Guard', 'Silver-Poison Guard + 70/30 Replay', '8-Gate Canary Promotion'], fill='#EFF6FF', edge='#2563EB', title_col='#1E3A8A')
+
+    # Arrows: Top flow
+    draw_arrow(27.3, 77.5, 30.9, 77.5, color='#2563EB')
+    draw_arrow(27.3, 52.5, 30.9, 52.5, color='#0D9488')
+    draw_arrow(52.1, 77.5, 55.7, 68.5, color='#475569')
+    draw_arrow(52.1, 52.5, 55.7, 61.5, color='#475569')
+    draw_arrow(75.3, 65.0, 78.9, 65.0, color='#7C3AED')
+
+    # Arrows: Clockwise feedback loop
+    draw_arrow(88.5, 55.6, 88.5, 29.7, color='#D97706', label='Yellow / Uncertain', lx=88.5, ly=42.8)
+    draw_arrow(78.9, 21.0, 68.9, 21.0, color='#DC2626')
+    draw_arrow(45.1, 21.0, 36.1, 21.0, color='#2563EB')
+
+    # Outer-left return path: flywheel_sampler.py -> 768d Native Checkpoint
+    ax.plot([7.9, 2.5, 2.5], [21.0, 21.0, 77.5], color='#2563EB', lw=1.8, zorder=2)
+    draw_arrow(2.5, 77.5, 5.7, 77.5, color='#2563EB')
+    ax.text(2.5, 49.0, 'Retrain\n(8-Gate Pass)', ha='center', va='center', fontsize=8.2, fontweight='bold', color='#1D4ED8',
+            bbox=dict(boxstyle='round,pad=0.25', facecolor='#EFF6FF', edgecolor='#93C5FD'), zorder=5)
+
+    out = FIG_DIR / 'fig_acl_closed_loop.png'
+    fig.savefig(out, dpi=220, bbox_inches='tight', pad_inches=0.2)
+    plt.close(fig)
+    return out
+
+
 def main() -> None:
     _configure_matplotlib()
     FIG_DIR.mkdir(parents=True, exist_ok=True)
     f0a = generate_fig0a()
     f0b = generate_fig0b()
+    facl = generate_acl_flowchart()
     eqs = generate_equations()
-    print(f'Generated {f0a.name}, {f0b.name}, and {len(eqs)} equation PNGs under {EQ_DIR}')
+    print(f'Generated {f0a.name}, {f0b.name}, {facl.name}, and {len(eqs)} equation PNGs under {EQ_DIR}')
 
 
 if __name__ == '__main__':

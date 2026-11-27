@@ -163,18 +163,7 @@ Tier-1 分支遵循實證確立的**「只讀不回傳（Read-Only Attention）�
 
 在無外部 Gemini API 配額的環境下，系統凍結模型權重，嚴格於獨立 `dev (1,098)` 切分執行 [`build_v97_acl_calibration.py`](build_v97_acl_calibration.py)（與 `train`、`tier1_test`、`Golden 300` 完全零公司重疊），產出 `acl_calibration.npz` 與 `model_manifest.json` 併入混合 INT8 ONNX 套件：
 
-```mermaid
-flowchart LR
-  CKPT["768d 原生權重<br/>(75K / 95K 主動學習)"] --> EXP["export_onnx_v97.py<br/>(Per-Channel Mixed INT8, x86 reduce_range=True)"]
-  DEV["獨立 dev 切分 (1,098)<br/>(零公司洩漏)"] --> CAL["build_v97_acl_calibration.py<br/>(Conformal + OOF Ledoit-Wolf OSR + P(L1|Ind))"]
-  EXP --> BUNDLE["ONNX 套件<br/>(xdata_unified_v97_int8.onnx + acl_calibration.npz)"]
-  CAL --> BUNDLE
-  BUNDLE --> SERVE["線上 Serving 推論<br/>(Local Accept / Same-L1 / Hybrid OSR / Partial Commit)"]
-  SERVE --> AL["ALSidecarLedger<br/>(Margin + Multi-View + OSR Priority + SimHash)"]
-  AL --> HUMAN["人工複核 / Sheet 分群標註"]
-  HUMAN --> FLY["flywheel_sampler.py<br/>(KG 防洩漏 + Silver-Poison 防毒 + Replay + 8-Gate)"]
-  FLY --> CKPT
-```
+![Zero-Gemini 主動持續學習（ACL）閉環流程圖](docs/figures/fig_acl_closed_loop.png)
 
 ### 3.1 Split Conformal Prediction（LAC）與階層式同 L1 保底
 

@@ -163,18 +163,7 @@ Empirically, removing `PCGrad` on noisy silver labels drops Skill F1 by `-3.05 p
 
 In production environments without external Gemini API quota, model weights are frozen and [`build_v97_acl_calibration.py`](build_v97_acl_calibration.py) runs strictly on the held-out `dev (1,098)` split (`0` company overlap with `train`, `tier1_test`, or `Golden 300`), exporting `acl_calibration.npz` and `model_manifest.json` alongside the Mixed INT8 ONNX bundle:
 
-```mermaid
-flowchart LR
-  CKPT["768d Native Checkpoint<br/>(75K / 95K Human AL)"] --> EXP["export_onnx_v97.py<br/>(Per-Channel Mixed INT8, x86 reduce_range=True)"]
-  DEV["Held-out dev split (1,098)<br/>(zero company leak)"] --> CAL["build_v97_acl_calibration.py<br/>(Conformal + OOF Ledoit-Wolf OSR + P(L1|Ind))"]
-  EXP --> BUNDLE["ONNX Bundle<br/>(xdata_unified_v97_int8.onnx + acl_calibration.npz)"]
-  CAL --> BUNDLE
-  BUNDLE --> SERVE["Serving Runtime<br/>(Local Accept / Same-L1 / Hybrid OSR / Partial Commit)"]
-  SERVE --> AL["ALSidecarLedger<br/>(Margin + Multi-View + OSR Priority + SimHash)"]
-  AL --> HUMAN["Human Audit / Sheet Clusters"]
-  HUMAN --> FLY["flywheel_sampler.py<br/>(KG Guard + Silver-Poison Guard + Replay + 8-Gate)"]
-  FLY --> CKPT
-```
+![Zero-Gemini ACL Closed-Loop Pipeline](docs/figures/fig_acl_closed_loop.png)
 
 ### 3.1 Split Conformal Prediction (LAC) & Hierarchical Same-L1 Hedging
 
