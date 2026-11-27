@@ -1,0 +1,219 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="940" viewBox="0 0 1360 940" role="img" aria-labelledby="title desc">
+<title id="title">XData JD Unified Deep Core Mechanisms (V9.6)</title>
+<desc id="desc">Four technical panels: SP-DyChunk + 1D ChunkRoPE, Banded PU GlobalPointer Grid, Spherical e-means OOT Revival, and Dual-Field Meta Drop + QualityFlag Corruption.</desc>
+<defs>
+<marker id="arr" markerWidth="9" markerHeight="9" refX="7.5" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L8,4 L0,8 Z" fill="#475569"/></marker>
+<marker id="arr-rose" markerWidth="9" markerHeight="9" refX="7.5" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L8,4 L0,8 Z" fill="#DC2626"/></marker>
+<marker id="arr-teal" markerWidth="9" markerHeight="9" refX="7.5" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L8,4 L0,8 Z" fill="#0D9488"/></marker>
+</defs>
+<rect x="0" y="0" width="1360" height="940" fill="#FFFFFF"/>
+<rect x="18.0" y="14.0" width="1324.0" height="54.0" rx="10" fill="#0F172A" stroke="#0F172A" stroke-width="1.4"/>
+<text x="680.0" y="38.0" text-anchor="middle" fill="#FFFFFF" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="19" font-weight="700">Figure 2 · Deep Mechanistic View of Four Key Innovations</text>
+<text x="680.0" y="57.0" text-anchor="middle" fill="#CBD5E1" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="12" font-weight="400">How SP-DyChunk+ChunkRoPE, Banded PU-GP, Online Spherical e-means, and Masked Meta/Corruption work under the hood</text>
+<rect x="20.0" y="82.0" width="650.0" height="412.0" rx="12" fill="#F8FAFC" stroke="#93C5FD" stroke-width="1.4"/>
+<text x="38.0" y="108.0" text-anchor="start" fill="#1E40AF" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700">Panel A · SP-DyChunk Salience Pruning &amp; 1D ChunkRoPE (K ≤ 8)</text>
+<rect x="42.0" y="128.0" width="138.0" height="52.0" rx="9" fill="#FEE2E2" stroke="#DC2626" stroke-width="1.5"/>
+<text x="111.0" y="149.0" text-anchor="middle" fill="#0F172A" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700">Intro / Perks</text>
+<text x="111.0" y="167.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">score: 1.0 - 1.5 = 0.05</text>
+<rect x="192.0" y="128.0" width="152.0" height="52.0" rx="9" fill="#DCFCE7" stroke="#16A34A" stroke-width="1.5"/>
+<text x="268.0" y="149.0" text-anchor="middle" fill="#0F172A" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700">Duties Section</text>
+<text x="268.0" y="167.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">+2.0 +0.5 +0.6 = 4.1</text>
+<rect x="356.0" y="128.0" width="152.0" height="52.0" rx="9" fill="#DCFCE7" stroke="#16A34A" stroke-width="1.5"/>
+<text x="432.0" y="149.0" text-anchor="middle" fill="#0F172A" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700">Req / Skills</text>
+<text x="432.0" y="167.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">+2.0 +0.6 = 3.6</text>
+<rect x="520.0" y="128.0" width="132.0" height="52.0" rx="9" fill="#FEE2E2" stroke="#DC2626" stroke-width="1.5"/>
+<text x="586.0" y="149.0" text-anchor="middle" fill="#0F172A" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700">EEO / Welfare</text>
+<text x="586.0" y="167.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">score = 0.05 (pruned)</text>
+<path d="M268 180 V206" fill="none" stroke="#475569" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<path d="M432 180 V206" fill="none" stroke="#475569" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<rect x="42.0" y="208.0" width="608.0" height="68.0" rx="9" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.5"/>
+<text x="346.0" y="228.0" text-anchor="middle" fill="#0F172A" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700">Overlapping Windows (L ≤ 384) Re-ordered Strictly in Document Order</text>
+<text x="346.0" y="246.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">[title + seg_1]  ← 96-char boundary overlap →  [title + seg_2]  ...  [title + seg_k]</text>
+<text x="346.0" y="264.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">Short JDs run K=1 (zero extra latency); Ultra-Long JDs expand K≤8 while pruning low-salience boilerplate first</text>
+<path d="M346 276 V298" fill="none" stroke="#475569" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<rect x="42.0" y="300.0" width="608.0" height="174.0" rx="9" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.5"/>
+<text x="346.0" y="346.0" text-anchor="middle" fill="#0F172A" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700">2-Layer Pre-LN RotaryCrossChunkFusionV9 (1D ChunkRoPE along axis k)</text>
+<text x="346.0" y="364.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">1) Summarize window k:  x_k = 0.5 · h_{k,0} + 0.5 · mean(h_k)</text>
+<text x="346.0" y="382.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">2) Rotate Query/Key by chunk index:  q_k = R_{Θ, k} W_Q Norm(x_k),   k_j = R_{Θ, j} W_K Norm(x_j)</text>
+<text x="346.0" y="400.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">   → Relative chunk distance (j − k) breaks order-blind mixing (Arm 4: +0.56pp Macro-F1, -30.4% ECE)</text>
+<text x="346.0" y="418.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">3) Multi-Head Cross-Chunk Attention (6 heads @ 384d, 12 heads @ 768d) + Pre-LN FFN (D → 2D → D)</text>
+<text x="346.0" y="436.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">4) Identity Warm-Start Gate:  H = H_local + tanh(ctx_gate) ⊙ LayerNorm(X^(2))   [ctx_gate init = 0]</text>
+<rect x="690.0" y="82.0" width="650.0" height="412.0" rx="12" fill="#F8FAFC" stroke="#5EEAD4" stroke-width="1.4"/>
+<text x="708.0" y="108.0" text-anchor="start" fill="#0F766E" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700">Panel B · O(K·L·12) Banded PU GlobalPointer &amp; Lexicon PU Masking</text>
+<text x="834.0" y="136.0" text-anchor="middle" fill="#334155" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="12" font-weight="700">Span Width Offset d ∈ [0, W-1], W = 12</text>
+<text x="737.0" y="166.0" text-anchor="middle" fill="#64748B" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">d=0</text>
+<text x="775.0" y="166.0" text-anchor="middle" fill="#64748B" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">d=1</text>
+<text x="813.0" y="166.0" text-anchor="middle" fill="#64748B" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">d=2</text>
+<text x="851.0" y="166.0" text-anchor="middle" fill="#64748B" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">d=3</text>
+<text x="889.0" y="166.0" text-anchor="middle" fill="#64748B" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">d=4</text>
+<text x="927.0" y="166.0" text-anchor="middle" fill="#64748B" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">d=5</text>
+<text x="712.0" y="197.0" text-anchor="end" fill="#1E293B" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">熟</text>
+<rect x="720.0" y="174.0" width="34.0" height="34.0" rx="5" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.2"/>
+<text x="737.0" y="196.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">-N</text>
+<rect x="758.0" y="174.0" width="34.0" height="34.0" rx="5" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.2"/>
+<text x="775.0" y="196.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">-N</text>
+<rect x="796.0" y="174.0" width="34.0" height="34.0" rx="5" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.2"/>
+<text x="813.0" y="196.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">-N</text>
+<rect x="834.0" y="174.0" width="34.0" height="34.0" rx="5" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.2"/>
+<text x="851.0" y="196.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">-N</text>
+<rect x="872.0" y="174.0" width="34.0" height="34.0" rx="5" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.2"/>
+<text x="889.0" y="196.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">-N</text>
+<rect x="910.0" y="174.0" width="34.0" height="34.0" rx="5" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.2"/>
+<text x="927.0" y="196.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">-N</text>
+<text x="712.0" y="235.0" text-anchor="end" fill="#1E293B" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">Python</text>
+<rect x="720.0" y="212.0" width="34.0" height="34.0" rx="5" fill="#16A34A" stroke="#14532D" stroke-width="1.2"/>
+<text x="737.0" y="234.0" text-anchor="middle" fill="#FFFFFF" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">+P</text>
+<rect x="758.0" y="212.0" width="34.0" height="34.0" rx="5" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.2"/>
+<text x="775.0" y="234.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">-N</text>
+<rect x="796.0" y="212.0" width="34.0" height="34.0" rx="5" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.2"/>
+<text x="813.0" y="234.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">-N</text>
+<rect x="834.0" y="212.0" width="34.0" height="34.0" rx="5" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.2"/>
+<text x="851.0" y="234.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">-N</text>
+<rect x="872.0" y="212.0" width="34.0" height="34.0" rx="5" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.2"/>
+<text x="889.0" y="234.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">-N</text>
+<rect x="910.0" y="212.0" width="34.0" height="34.0" rx="5" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.2"/>
+<text x="927.0" y="234.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">-N</text>
+<text x="712.0" y="273.0" text-anchor="end" fill="#1E293B" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">及</text>
+<rect x="720.0" y="250.0" width="34.0" height="34.0" rx="5" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.2"/>
+<text x="737.0" y="272.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">-N</text>
+<rect x="758.0" y="250.0" width="34.0" height="34.0" rx="5" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.2"/>
+<text x="775.0" y="272.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">-N</text>
+<rect x="796.0" y="250.0" width="34.0" height="34.0" rx="5" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.2"/>
+<text x="813.0" y="272.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">-N</text>
+<rect x="834.0" y="250.0" width="34.0" height="34.0" rx="5" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.2"/>
+<text x="851.0" y="272.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">-N</text>
+<rect x="872.0" y="250.0" width="34.0" height="34.0" rx="5" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.2"/>
+<text x="889.0" y="272.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">-N</text>
+<rect x="910.0" y="250.0" width="34.0" height="34.0" rx="5" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.2"/>
+<text x="927.0" y="272.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">-N</text>
+<text x="712.0" y="311.0" text-anchor="end" fill="#1E293B" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">Docker</text>
+<rect x="720.0" y="288.0" width="34.0" height="34.0" rx="5" fill="#D97706" stroke="#92400E" stroke-width="1.2"/>
+<text x="737.0" y="310.0" text-anchor="middle" fill="#FFFFFF" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">PU</text>
+<rect x="758.0" y="288.0" width="34.0" height="34.0" rx="5" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.2"/>
+<text x="775.0" y="310.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">-N</text>
+<rect x="796.0" y="288.0" width="34.0" height="34.0" rx="5" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.2"/>
+<text x="813.0" y="310.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">-N</text>
+<rect x="834.0" y="288.0" width="34.0" height="34.0" rx="5" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.2"/>
+<text x="851.0" y="310.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">-N</text>
+<rect x="872.0" y="288.0" width="34.0" height="34.0" rx="5" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.2"/>
+<text x="889.0" y="310.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">-N</text>
+<rect x="910.0" y="288.0" width="34.0" height="34.0" rx="5" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="1.2"/>
+<text x="927.0" y="310.0" text-anchor="middle" fill="#94A3B8" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">×</text>
+<text x="712.0" y="349.0" text-anchor="end" fill="#1E293B" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">不</text>
+<rect x="720.0" y="326.0" width="34.0" height="34.0" rx="5" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.2"/>
+<text x="737.0" y="348.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">-N</text>
+<rect x="758.0" y="326.0" width="34.0" height="34.0" rx="5" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.2"/>
+<text x="775.0" y="348.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">-N</text>
+<rect x="796.0" y="326.0" width="34.0" height="34.0" rx="5" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.2"/>
+<text x="813.0" y="348.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">-N</text>
+<rect x="834.0" y="326.0" width="34.0" height="34.0" rx="5" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.2"/>
+<text x="851.0" y="348.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">-N</text>
+<rect x="872.0" y="326.0" width="34.0" height="34.0" rx="5" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="1.2"/>
+<text x="889.0" y="348.0" text-anchor="middle" fill="#94A3B8" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">×</text>
+<rect x="910.0" y="326.0" width="34.0" height="34.0" rx="5" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="1.2"/>
+<text x="927.0" y="348.0" text-anchor="middle" fill="#94A3B8" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">×</text>
+<text x="712.0" y="387.0" text-anchor="end" fill="#1E293B" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">須</text>
+<rect x="720.0" y="364.0" width="34.0" height="34.0" rx="5" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.2"/>
+<text x="737.0" y="386.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">-N</text>
+<rect x="758.0" y="364.0" width="34.0" height="34.0" rx="5" fill="#DC2626" stroke="#7F1D1D" stroke-width="1.2"/>
+<text x="775.0" y="386.0" text-anchor="middle" fill="#FFFFFF" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">-H</text>
+<rect x="796.0" y="364.0" width="34.0" height="34.0" rx="5" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.2"/>
+<text x="813.0" y="386.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">-N</text>
+<rect x="834.0" y="364.0" width="34.0" height="34.0" rx="5" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="1.2"/>
+<text x="851.0" y="386.0" text-anchor="middle" fill="#94A3B8" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">×</text>
+<rect x="872.0" y="364.0" width="34.0" height="34.0" rx="5" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="1.2"/>
+<text x="889.0" y="386.0" text-anchor="middle" fill="#94A3B8" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">×</text>
+<rect x="910.0" y="364.0" width="34.0" height="34.0" rx="5" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="1.2"/>
+<text x="927.0" y="386.0" text-anchor="middle" fill="#94A3B8" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">×</text>
+<text x="712.0" y="425.0" text-anchor="end" fill="#1E293B" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">Rust</text>
+<rect x="720.0" y="402.0" width="34.0" height="34.0" rx="5" fill="#DC2626" stroke="#7F1D1D" stroke-width="1.2"/>
+<text x="737.0" y="424.0" text-anchor="middle" fill="#FFFFFF" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">-H</text>
+<rect x="758.0" y="402.0" width="34.0" height="34.0" rx="5" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.2"/>
+<text x="775.0" y="424.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">-N</text>
+<rect x="796.0" y="402.0" width="34.0" height="34.0" rx="5" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="1.2"/>
+<text x="813.0" y="424.0" text-anchor="middle" fill="#94A3B8" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">×</text>
+<rect x="834.0" y="402.0" width="34.0" height="34.0" rx="5" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="1.2"/>
+<text x="851.0" y="424.0" text-anchor="middle" fill="#94A3B8" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">×</text>
+<rect x="872.0" y="402.0" width="34.0" height="34.0" rx="5" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="1.2"/>
+<text x="889.0" y="424.0" text-anchor="middle" fill="#94A3B8" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">×</text>
+<rect x="910.0" y="402.0" width="34.0" height="34.0" rx="5" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="1.2"/>
+<text x="927.0" y="424.0" text-anchor="middle" fill="#94A3B8" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">×</text>
+<text x="712.0" y="463.0" text-anchor="end" fill="#1E293B" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">等</text>
+<rect x="720.0" y="440.0" width="34.0" height="34.0" rx="5" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.2"/>
+<text x="737.0" y="462.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">-N</text>
+<rect x="758.0" y="440.0" width="34.0" height="34.0" rx="5" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="1.2"/>
+<text x="775.0" y="462.0" text-anchor="middle" fill="#94A3B8" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">×</text>
+<rect x="796.0" y="440.0" width="34.0" height="34.0" rx="5" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="1.2"/>
+<text x="813.0" y="462.0" text-anchor="middle" fill="#94A3B8" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">×</text>
+<rect x="834.0" y="440.0" width="34.0" height="34.0" rx="5" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="1.2"/>
+<text x="851.0" y="462.0" text-anchor="middle" fill="#94A3B8" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">×</text>
+<rect x="872.0" y="440.0" width="34.0" height="34.0" rx="5" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="1.2"/>
+<text x="889.0" y="462.0" text-anchor="middle" fill="#94A3B8" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">×</text>
+<rect x="910.0" y="440.0" width="34.0" height="34.0" rx="5" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="1.2"/>
+<text x="927.0" y="462.0" text-anchor="middle" fill="#94A3B8" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="700">×</text>
+<rect x="966.0" y="144.0" width="354.0" height="332.0" rx="9" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.5"/>
+<text x="1143.0" y="206.0" text-anchor="middle" fill="#0F172A" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700">Banded Asymmetric Recall PU-ZLPR</text>
+<text x="1143.0" y="224.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">+P  Gold Pos (m_+ = 0.40): pushes s &gt;= +0.40</text>
+<text x="1143.0" y="242.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">PU  Unlabeled Lexicon Hit (pu_ign=True):</text>
+<text x="1143.0" y="260.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">      EXCLUDED from negs (stops 36.2% FN poison)</text>
+<text x="1143.0" y="278.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">-H  Negated / Dict Hard Neg (noise_neg):</text>
+<text x="1143.0" y="296.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">      Pushed down by extra δ_neg = 0.45 margin</text>
+<text x="1143.0" y="314.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">-N  Background Negative (standard negative pool)</text>
+<text x="1143.0" y="332.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">────────────────────────────────────────</text>
+<text x="1143.0" y="350.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">Stage-1 Score(s, d):</text>
+<text x="1143.0" y="368.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">  &lt;RoPE(q_s), RoPE(k_{s+d})&gt; / 8</text>
+<text x="1143.0" y="386.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">  + 0.5·(b_start[s] + b_end[s+d])</text>
+<text x="1143.0" y="404.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">  − pen · 0.5·(ψ_inv[s] + ψ_inv[s+d])</text>
+<text x="1143.0" y="422.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">Memory: O(K·L·12) ≈ 3.1% of full L² grid</text>
+<rect x="20.0" y="514.0" width="650.0" height="404.0" rx="12" fill="#F8FAFC" stroke="#C4B5FD" stroke-width="1.4"/>
+<text x="38.0" y="540.0" text-anchor="start" fill="#5B21B6" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700">Panel C · Hypersphere Role Prototypes &amp; Online Spherical e-means OOT Revival</text>
+<circle cx="186.0" cy="734.0" r="88.0" fill="#FFFFFF" stroke="#7C3AED" stroke-width="2.0"/>
+<circle cx="186.0" cy="734.0" r="4.0" fill="#1E293B" stroke="#1E293B" stroke-width="1.4"/>
+<text x="184.0" y="698.0" text-anchor="middle" fill="#1E293B" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="10" font-weight="700">z_doc ∈ S^{D-1}</text>
+<path d="M186 734 L248 672" fill="none" stroke="#2563EB" stroke-width="1.6" stroke-linejoin="round"/>
+<circle cx="248.0" cy="672.0" r="6.0" fill="#2563EB" stroke="#FFFFFF" stroke-width="1.4"/>
+<text x="256.0" y="666.0" text-anchor="start" fill="#2563EB" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="10" font-weight="700">w_r1 (Backend)</text>
+<path d="M186 734 L273 722" fill="none" stroke="#3B82F6" stroke-width="1.6" stroke-linejoin="round"/>
+<circle cx="273.0" cy="722.0" r="6.0" fill="#3B82F6" stroke="#FFFFFF" stroke-width="1.4"/>
+<text x="280.0" y="726.0" text-anchor="start" fill="#3B82F6" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="10" font-weight="700">+0.18 Sibling</text>
+<path d="M186 734 L234 808" fill="none" stroke="#D97706" stroke-width="1.6" stroke-linejoin="round"/>
+<circle cx="234.0" cy="808.0" r="6.0" fill="#D97706" stroke="#FFFFFF" stroke-width="1.4"/>
+<text x="240.0" y="826.0" text-anchor="start" fill="#D97706" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="10" font-weight="700">HardNeg (+0.20)</text>
+<path d="M186 734 L110 690" fill="none" stroke="#DC2626" stroke-width="1.6" stroke-linejoin="round"/>
+<circle cx="110.0" cy="690.0" r="6.0" fill="#DC2626" stroke="#FFFFFF" stroke-width="1.4"/>
+<text x="104.0" y="676.0" text-anchor="end" fill="#DC2626" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="10" font-weight="700">u_donor (Fat)</text>
+<path d="M186 734 L126 798" fill="none" stroke="#0D9488" stroke-width="1.6" stroke-linejoin="round"/>
+<circle cx="126.0" cy="798.0" r="6.0" fill="#0D9488" stroke="#FFFFFF" stroke-width="1.4"/>
+<text x="122.0" y="818.0" text-anchor="end" fill="#0D9488" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="10" font-weight="700">u_revived (OOT)</text>
+<path d="M110 690 Q82 748 126 798" fill="none" stroke="#0D9488" stroke-width="1.6" stroke-linejoin="round" stroke-dasharray="4 3" marker-end="url(#arr-teal)"/>
+<rect x="352.0" y="566.0" width="302.0" height="332.0" rx="9" fill="#FFFFFF" stroke="#7C3AED" stroke-width="1.5"/>
+<text x="503.0" y="637.0" text-anchor="middle" fill="#0F172A" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700">Online Spherical e-means + Margins</text>
+<text x="503.0" y="655.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">1) Cosine-Annealed EMA Centroids:</text>
+<text x="503.0" y="673.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">   α_t = α_min + 0.5(α_max−α_min)(1+cos(πt/T))</text>
+<text x="503.0" y="691.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">   N ← (1−α_t)N + α_t·scale·n_b</text>
+<text x="503.0" y="709.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">   S ← (1−α_t)S + α_t·scale·Σz_b</text>
+<text x="503.0" y="727.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">2) Every 50 steps Dead-Cluster Revival:</text>
+<text x="503.0" y="745.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">   If N_dead &lt; 0.18·mean(N): pick donor ∝</text>
+<text x="503.0" y="763.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">   (N − mean(N))_+ and split along n_⊥:</text>
+<text x="503.0" y="781.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">   c_± = norm(c_donor ± 0.04 · n_⊥)</text>
+<text x="503.0" y="799.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">3) Triple Margin Geometry:</text>
+<text x="503.0" y="817.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">   Sibling(0.18) · Top-3(0.20) · Bi-OOT(0.16)</text>
+<text x="503.0" y="835.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">4) Post-hoc OSR: Energy + Mahalanobis</text>
+<rect x="690.0" y="514.0" width="650.0" height="404.0" rx="12" fill="#F8FAFC" stroke="#FCA5A5" stroke-width="1.4"/>
+<text x="708.0" y="540.0" text-anchor="start" fill="#991B1B" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700">Panel D · Dual-Field Meta Dropout (Exp 9+) &amp; QualityFlag Corruption (V9.6)</text>
+<rect x="712.0" y="562.0" width="606.0" height="152.0" rx="9" fill="#FFFBEB" stroke="#D97706" stroke-width="1.5"/>
+<text x="1015.0" y="597.0" text-anchor="middle" fill="#0F172A" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700">Dual-Field Independent Metadata Dropout (Zero Schema Shortcut)</text>
+<text x="1015.0" y="615.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">Training Probability Matrix on (company_name, industry_raw):</text>
+<text x="1015.0" y="633.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">  • p = 0.20 → Both dropped (vc=0, vi=0)      → Preserves Text-Only floor (0.5879 / 0.5327)</text>
+<text x="1015.0" y="651.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">  • p_co = 0.40, p_ind = 0.45 → Bernoulli drop → Teaches Company-Only inference (0.6201 MF1)</text>
+<text x="1015.0" y="669.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">  • Remaining batches → Both present           → Full Multi-Modal Fusion (0.6681 / 0.6282)</text>
+<text x="1015.0" y="687.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">  • Zero-Leakage BQ Guard: 197 overlapping dev/test companies blanked in base train split</text>
+<rect x="712.0" y="728.0" width="606.0" height="172.0" rx="9" fill="#FEF2F2" stroke="#DC2626" stroke-width="1.5"/>
+<text x="1015.0" y="764.0" text-anchor="middle" fill="#0F172A" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700">QualityFlagHead 6-Item Token-Level Corruption Microbatch (V9.6)</text>
+<text x="1015.0" y="782.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">Synthesized dynamically per step from raw title/body tokens (title_dropout=0):</text>
+<text x="1015.0" y="800.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">  [1, 2] 2× Clean JDs (1 from HYBRID multi-hat pool)            → Label 0: clean</text>
+<text x="1015.0" y="818.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">  [3, 4] 2× Swapped [CLS]+Title_A+[SEP]+Body_B (70% L1≠, 30% L2≠) → Label 1: mismatch</text>
+<text x="1015.0" y="836.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">  [5]    1× Malformed JD (Stub / 3-Title Mashup / Promo Title)  → Label 2: non_jd</text>
+<text x="1015.0" y="854.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">  [6]    1× Real Human FLAGGED item (flagged_train=50)          → Real Anchor</text>
+<text x="1015.0" y="872.0" text-anchor="middle" fill="#475569" font-family="Arial Unicode MS, PingFang TC, Helvetica Neue, Arial, sans-serif" font-size="11" font-weight="400">Plus 0.15·qf_scale clean loss on human r_items + zone_logits.detach() firewall</text>
+</svg>
