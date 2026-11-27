@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 from pathlib import Path
 import re
@@ -50,6 +51,41 @@ class OnnxContractAndPrCiTests(unittest.TestCase):
                 exporter,
                 f'Missing V9.7 ONNX output tensor {exported_name} (canonical {tensor_name}) in export_onnx_v97.py',
             )
+
+        tree = ast.parse(exporter, filename=str(exporter_path))
+        exported_output_names = None
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Assign) and any(
+                isinstance(t, ast.Name) and t.id == 'output_names' for t in node.targets
+            ):
+                val = ast.literal_eval(node.value)
+                if isinstance(val, list) and len(val) == 16:
+                    exported_output_names = val
+                    break
+        self.assertIsNotNone(exported_output_names, 'Could not locate 16-element output_names in export_onnx_v97.py')
+        self.assertEqual(
+            exported_output_names,
+            [canonical_to_export.get(n, n) for n in contract['v97_output_names_fallback']],
+        )
+
+        self.assertEqual(contract['collapsed_oot_l2_cos_max'], 0.75)
+        calib_path = next(
+            (
+                p
+                for p in (ROOT / 'models/jd_unified/src/build_v97_acl_calibration.py', ROOT / 'build_v97_acl_calibration.py')
+                if p.is_file()
+            ),
+            ROOT / 'build_v97_acl_calibration.py',
+        )
+        calib_tree = ast.parse(calib_path.read_text(encoding='utf-8'), filename=str(calib_path))
+        oot_max = None
+        for node in calib_tree.body:
+            if isinstance(node, ast.Assign) and any(
+                isinstance(t, ast.Name) and t.id == '_COLLAPSED_OOT_L2_COS_MAX' for t in node.targets
+            ):
+                oot_max = ast.literal_eval(node.value)
+                break
+        self.assertEqual(oot_max, contract['collapsed_oot_l2_cos_max'])
 
     def test_cloudbuild_pr_yaml_invariants(self):
         raw = (ROOT / 'cloudbuild-pr.yaml').read_text(encoding='utf-8')

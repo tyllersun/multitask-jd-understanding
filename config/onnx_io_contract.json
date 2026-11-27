@@ -46,19 +46,19 @@
   "v97_output_names_fallback": [
     "l2_logits",
     "l1_logits",
-    "zone_logits",
-    "bio_logits",
-    "span_prop_scores",
-    "h_out",
+    "sec_l2_logits",
+    "hybrid_logit",
     "ind_logits",
     "sen_has_logit",
     "sen_cls_logits",
     "sen_coral_logits",
     "mgr_logits",
     "ai_logits",
-    "sec_l2_logits",
-    "hybrid_logit",
     "qf_logits",
+    "zone_logits",
+    "bio_logits",
+    "span_prop_scores",
+    "h_out",
     "z_doc"
   ],
   "seniority_spec_labels": [
@@ -119,5 +119,6 @@
     "preferred",
     "mentioned"
   ],
-  "max_span_width": 14
+  "max_span_width": 14,
+  "collapsed_oot_l2_cos_max": 0.75
 }
