@@ -28,7 +28,7 @@ from paths import resolve_model_root, resolve_pipelines_root
 
 ROOT = resolve_model_root(__file__)
 NUM_INDUSTRY_LABELS = 18
-_COLLAPSED_OOT_L2_COS_MAX = 0.90
+_COLLAPSED_OOT_L2_COS_MAX = 0.75
 
 
 def _valid_oot_proto_mask(w_l2_n: np.ndarray, w_oot_n: np.ndarray) -> np.ndarray:
