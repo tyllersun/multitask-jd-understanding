@@ -75,25 +75,26 @@ def generate_fig0a() -> Path:
         '+ Read-Only Multi-Query Attention',
         '+ 75K Neural AL (768d Mixed INT8)',
         '+ 95K Multi-Source Gap Closure (768d)',
+        '+ 145K Wave 5 V5 93-Class (768d)',
     ]
-    vals_a = [19.5, 31.5, 36.8, 42.8, 54.1, 58.0, 60.9, 63.9, 64.5]
+    vals_a = [19.5, 31.5, 36.8, 42.8, 54.1, 58.0, 60.9, 63.9, 64.5, 64.6]
     colors_a = [
         '#94A3B8', '#94A3B8', '#60A5FA', '#3B82F6',
-        '#2563EB', '#0EA5E9', '#0D9488', '#059669', '#047857',
+        '#2563EB', '#0EA5E9', '#0D9488', '#059669', '#047857', '#065F46',
     ]
     y_pos = np.arange(len(labels_a))
     bars = ax.barh(y_pos, vals_a, height=0.64, color=colors_a, edgecolor='none', zorder=3)
     ax.set_yticks(y_pos)
-    ax.set_yticklabels(labels_a, fontsize=9.5, color=PALETTE['navy'])
-    ax.set_xlim(0, 82)
+    ax.set_yticklabels(labels_a, fontsize=9.2, color=PALETTE['navy'])
+    ax.set_xlim(0, 88)
     ax.set_xlabel('Golden 300 Strict Skill F1 (%)', fontsize=10, color=PALETTE['slate'], fontweight='bold')
     ax.set_title('A. Verbatim Skill Extraction Gain (0% Hallucination)', fontsize=11.5, fontweight='bold', color=PALETTE['navy'], loc='left', pad=10)
     ax.grid(axis='x', zorder=0)
     ax.grid(axis='y', visible=False)
     for i, (bar, v) in enumerate(zip(bars, vals_a)):
-        txt = f'{v:.1f}%  (69.0% Relaxed)' if i == len(vals_a) - 1 else f'{v:.1f}%'
+        txt = f'{v:.1f}%  (69.3% Relaxed)' if i == len(vals_a) - 1 else f'{v:.1f}%'
         weight = 'bold' if i >= len(vals_a) - 2 else 'normal'
-        ax.text(v + 0.9, bar.get_y() + bar.get_height() / 2, txt, va='center', ha='left', fontsize=9, fontweight=weight, color=PALETTE['navy'])
+        ax.text(v + 0.9, bar.get_y() + bar.get_height() / 2, txt, va='center', ha='left', fontsize=8.8, fontweight=weight, color=PALETTE['navy'])
 
     # Panel B: Zero-Gemini Selective Routing (Tier1_Test 1,633, alpha=0.08)
     ax = axes[0, 1]
@@ -509,14 +510,107 @@ def generate_acl_flowchart() -> Path:
     return out
 
 
+def generate_fig8_v100_v5() -> Path:
+    """Create 1x2 V5 93-class blind holdout F1 & 837K full-corpus OOT reduction chart."""
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(16.5, 6.8), gridspec_kw={'wspace': 0.26})
+    fig.suptitle(
+        'V10.0 (Exp 14): 93-Class V5 Taxonomy Expansion & 837,573-Job Full-Corpus Audit',
+        fontsize=15.0,
+        fontweight='bold',
+        color=PALETTE['navy'],
+        y=0.98,
+    )
+
+    # Panel A: V5 New-12 Blind Holdout Per-Class F1 (n=648)
+    new12_items = [
+        ('general_affairs_secretary (n=40)', 73.85),
+        ('electrical_control_rd_engineer (n=40)', 82.35),
+        ('part_time_general_intern (n=40)', 83.33),
+        ('allied_health_specialist (n=40)', 84.06),
+        ('sales_assistant_trade (n=40)', 86.49),
+        ('real_estate_land_developer (n=40)', 87.32),
+        ('skilled_trades_technician (n=40)', 88.00),
+        ('dental_clinic_assistant (n=40)', 89.41),
+        ('aesthetic_fitness_consultant (n=35)', 90.91),
+        ('insurance_underwriting_claims (n=13)', 91.67),
+        ('rehab_therapist (n=40)', 97.56),
+        ('optometrist (n=30)', 98.31),
+    ]
+    labels_1 = [x[0] for x in new12_items]
+    f1_1 = [x[1] for x in new12_items]
+    cols_1 = [PALETTE['amber'] if v < 80 else (PALETTE['teal'] if v < 90 else PALETTE['emerald']) for v in f1_1]
+    y1 = np.arange(len(labels_1))
+    bars1 = ax1.barh(y1, f1_1, height=0.66, color=cols_1, zorder=3)
+    ax1.axvline(87.77, color=PALETTE['navy'], linestyle='--', linewidth=1.3, zorder=4)
+    ax1.set_yticks(y1)
+    ax1.set_yticklabels(labels_1, fontsize=8.8, color=PALETTE['navy'])
+    ax1.set_xlim(50, 108)
+    ax1.set_xlabel('Company-Disjoint Blind Holdout F1 (%)', fontsize=10, color=PALETTE['slate'], fontweight='bold')
+    ax1.set_title('A. V5 New-12 Holdout F1 (v5_new12_test, n=648)', fontsize=11.5, fontweight='bold', color=PALETTE['navy'], loc='left', pad=10)
+    ax1.grid(axis='x', zorder=0)
+    ax1.grid(axis='y', visible=False)
+    for bar, v in zip(bars1, f1_1):
+        x_txt = v + 1.0 if abs(v - 87.77) < 2.0 else v + 0.7
+        ax1.text(x_txt, bar.get_y() + bar.get_height() / 2, f'{v:.1f}%', va='center', ha='left', fontsize=8.5, fontweight='bold', color=PALETTE['navy'],
+                 bbox=dict(boxstyle='square,pad=0.08', facecolor='#F8FAFC', edgecolor='none', alpha=0.85))
+    ax1.text(
+        106.5, 0.20,
+        'New-12 Macro-F1: 87.77%\nOOT Recall: 95.00%\nOOT AUROC: 0.9697',
+        ha='right', va='bottom', fontsize=8.3, fontweight='bold', color='#0F172A',
+        bbox=dict(boxstyle='round,pad=0.35', facecolor='#F8FAFC', edgecolor=PALETTE['border']),
+    )
+
+    # Panel B: Full-Corpus 837,573-Job OOT Rate (V9.9 81-cls vs V10.0 93-cls)
+    sources = [
+        'All DB\n(837.6K)',
+        '104\n(720.9K)',
+        'Cake\n(88.3K)',
+        'LinkedIn\n(19.6K)',
+        'TaiwanJobs\n(6.1K)',
+        'Yourator\n(2.6K)',
+    ]
+    v99_oot = [8.46, 8.98, 5.34, 4.29, 5.50, 7.46]
+    v100_oot = [5.60, 5.60, 5.77, 5.85, 2.97, 6.04]
+    x2 = np.arange(len(sources))
+    w2 = 0.36
+    b_v99 = ax2.bar(x2 - w2 / 2, v99_oot, width=w2, color='#94A3B8', label='V9.9 (Exp 13, 81-class)', zorder=3)
+    b_v100 = ax2.bar(x2 + w2 / 2, v100_oot, width=w2, color=PALETTE['blue'], label='V10.0 (Exp 14, 93-class V5)', zorder=3)
+    ax2.set_xticks(x2)
+    ax2.set_xticklabels(sources, fontsize=9.0, color=PALETTE['navy'])
+    ax2.set_ylim(0, 12.2)
+    ax2.set_ylabel('Out-of-Taxonomy (OOT) Rate (%)', fontsize=10, color=PALETTE['slate'], fontweight='bold')
+    ax2.set_title('B. 837,573-Job Production OOT Reduction (V9.9 -> V10.0)', fontsize=11.5, fontweight='bold', color=PALETTE['navy'], loc='left', pad=10)
+    ax2.legend(loc='upper left', frameon=True, facecolor='#FFFFFF', edgecolor=PALETTE['border'], fontsize=8.6)
+    ax2.grid(axis='y', zorder=0)
+    ax2.grid(axis='x', visible=False)
+    for bar, v in zip(b_v99, v99_oot):
+        ax2.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + 0.16, f'{v:.2f}%', ha='center', va='bottom', fontsize=8.0, color=PALETTE['slate'])
+    for i, (bar, v) in enumerate(zip(b_v100, v100_oot)):
+        lbl = f'{v:.2f}%\n(-33.8%)' if i == 0 else f'{v:.2f}%'
+        ax2.text(bar.get_x() + bar.get_width() / 2 + (0.06 if i == 0 else 0.0), bar.get_height() + 0.16, lbl, ha='center', va='bottom', fontsize=7.9, fontweight='bold', color='#1D4ED8')
+    ax2.text(
+        5.35, 11.80,
+        'Net -23,918 OOT (70,850 -> 46,932) | 97.10% Skill Cov\n32,968 jobs in 12 new V5 roles (19,812 from V9.9 OOT)',
+        ha='right', va='top', fontsize=8.1, fontweight='bold', color='#065F46', zorder=5,
+        bbox=dict(boxstyle='round,pad=0.32', facecolor='#ECFDF5', edgecolor='#6EE7B7'),
+    )
+
+    fig.subplots_adjust(top=0.86, bottom=0.12, left=0.19, right=0.98)
+    out = FIG_DIR / 'fig8_v100_v5_expansion_and_corpus_audit.png'
+    fig.savefig(out, dpi=220, bbox_inches='tight', pad_inches=0.25)
+    plt.close(fig)
+    return out
+
+
 def main() -> None:
     _configure_matplotlib()
     FIG_DIR.mkdir(parents=True, exist_ok=True)
     f0a = generate_fig0a()
     f0b = generate_fig0b()
+    f8 = generate_fig8_v100_v5()
     facl = generate_acl_flowchart()
     eqs = generate_equations()
-    print(f'Generated {f0a.name}, {f0b.name}, {facl.name}, and {len(eqs)} equation PNGs under {EQ_DIR}')
+    print(f'Generated {f0a.name}, {f0b.name}, {f8.name}, {facl.name}, and {len(eqs)} equation PNGs under {EQ_DIR}')
 
 
 if __name__ == '__main__':

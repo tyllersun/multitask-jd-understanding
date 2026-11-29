@@ -1,0 +1,144 @@
+{
+  "n_total_jobs": 837573,
+  "n_unique_scopes": 811572,
+  "v99_oot_jobs": 70850,
+  "v99_oot_pct": 8.459,
+  "v100_oot_jobs": 46932,
+  "v100_oot_pct": 5.603,
+  "oot_jobs_recovered": 23918,
+  "v100_skill_cov_pct": 97.1,
+  "v100_sen_cov_pct": 78.06,
+  "v100_qf_mismatch_jobs": 435,
+  "v100_qf_nonjd_jobs": 6240,
+  "by_source": [
+    {
+      "source": "104",
+      "n_jobs": 720913,
+      "raw_skill_cov_pct": 33.96,
+      "v100_skill_cov_pct": 96.93,
+      "v100_sen_cov_pct": 76.61,
+      "v100_qf_mismatch_pct": 0.05,
+      "v100_qf_nonjd_pct": 0.73,
+      "v99_oot_pct": 8.98,
+      "v100_oot_pct": 5.6
+    },
+    {
+      "source": "cake",
+      "n_jobs": 88302,
+      "raw_skill_cov_pct": 65.77,
+      "v100_skill_cov_pct": 99.3,
+      "v100_sen_cov_pct": 87.0,
+      "v100_qf_mismatch_pct": 0.03,
+      "v100_qf_nonjd_pct": 0.35,
+      "v99_oot_pct": 5.34,
+      "v100_oot_pct": 5.77
+    },
+    {
+      "source": "linkedin",
+      "n_jobs": 19618,
+      "raw_skill_cov_pct": 0.0,
+      "v100_skill_cov_pct": 99.38,
+      "v100_sen_cov_pct": 88.82,
+      "v100_qf_mismatch_pct": 0.05,
+      "v100_qf_nonjd_pct": 1.37,
+      "v99_oot_pct": 4.29,
+      "v100_oot_pct": 5.85
+    },
+    {
+      "source": "taiwanjobs",
+      "n_jobs": 6126,
+      "raw_skill_cov_pct": 0.0,
+      "v100_skill_cov_pct": 82.47,
+      "v100_sen_cov_pct": 85.18,
+      "v100_qf_mismatch_pct": 0.08,
+      "v100_qf_nonjd_pct": 1.0,
+      "v99_oot_pct": 5.5,
+      "v100_oot_pct": 2.97
+    },
+    {
+      "source": "yourator",
+      "n_jobs": 2614,
+      "raw_skill_cov_pct": 27.16,
+      "v100_skill_cov_pct": 86.19,
+      "v100_sen_cov_pct": 76.01,
+      "v100_qf_mismatch_pct": 0.42,
+      "v100_qf_nonjd_pct": 11.67,
+      "v99_oot_pct": 7.46,
+      "v100_oot_pct": 6.04
+    }
+  ],
+  "new12_roles": [
+    {
+      "role_id": "general_affairs_secretary",
+      "v100_jobs": 5625,
+      "pct_of_corpus": 0.672,
+      "from_v99_oot": 3340
+    },
+    {
+      "role_id": "dental_clinic_assistant",
+      "v100_jobs": 4769,
+      "pct_of_corpus": 0.569,
+      "from_v99_oot": 3503
+    },
+    {
+      "role_id": "real_estate_land_developer",
+      "v100_jobs": 4634,
+      "pct_of_corpus": 0.553,
+      "from_v99_oot": 1006
+    },
+    {
+      "role_id": "sales_assistant_trade",
+      "v100_jobs": 4239,
+      "pct_of_corpus": 0.506,
+      "from_v99_oot": 3969
+    },
+    {
+      "role_id": "part_time_general_intern",
+      "v100_jobs": 3903,
+      "pct_of_corpus": 0.466,
+      "from_v99_oot": 2137
+    },
+    {
+      "role_id": "insurance_underwriting_claims",
+      "v100_jobs": 2222,
+      "pct_of_corpus": 0.265,
+      "from_v99_oot": 851
+    },
+    {
+      "role_id": "electrical_control_rd_engineer",
+      "v100_jobs": 1904,
+      "pct_of_corpus": 0.227,
+      "from_v99_oot": 646
+    },
+    {
+      "role_id": "aesthetic_fitness_consultant",
+      "v100_jobs": 1668,
+      "pct_of_corpus": 0.199,
+      "from_v99_oot": 769
+    },
+    {
+      "role_id": "rehab_therapist",
+      "v100_jobs": 1628,
+      "pct_of_corpus": 0.194,
+      "from_v99_oot": 1615
+    },
+    {
+      "role_id": "optometrist",
+      "v100_jobs": 1152,
+      "pct_of_corpus": 0.138,
+      "from_v99_oot": 869
+    },
+    {
+      "role_id": "skilled_trades_technician",
+      "v100_jobs": 777,
+      "pct_of_corpus": 0.093,
+      "from_v99_oot": 674
+    },
+    {
+      "role_id": "allied_health_specialist",
+      "v100_jobs": 447,
+      "pct_of_corpus": 0.053,
+      "from_v99_oot": 433
+    }
+  ]
+}

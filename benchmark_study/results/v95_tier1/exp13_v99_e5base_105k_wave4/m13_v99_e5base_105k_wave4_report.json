@@ -1,0 +1,2045 @@
+{
+  "exp": "m13_v99_e5base_105k_wave4",
+  "arch_variant": "m5_base_native",
+  "warmup_steps": 0,
+  "joint_steps": 4000,
+  "params_total_m": 289.35,
+  "params_tier1_m": 6.167,
+  "calibration_float64": {
+    "t1": 1.1516,
+    "t2": 1.0732,
+    "alpha": 0.0
+  },
+  "dev_calibration": {
+    "dev_best_f1": {
+      "thr_ascii": 0.0,
+      "thr_cjk": 0.25,
+      "dev_f1": 0.6449
+    },
+    "dev_best_f15_recall": {
+      "thr_ascii": -0.5,
+      "thr_cjk": -0.25,
+      "dev_f15": 0.68
+    },
+    "hybrid_gate_thr": 0.4,
+    "sen_has_thr": 0.45,
+    "ai_bias_dev": [
+      0.0,
+      -1.75,
+      -0.75,
+      -1.5
+    ],
+    "ai_dev_macro_f1_cal": 0.8194,
+    "qf_thr_dev": 0.1038,
+    "qf_dev_f1": 0.8519
+  },
+  "tier1_test_1633": {
+    "n_test": 1633,
+    "primary_role": {
+      "n_in_tax": 1612,
+      "l1_acc": 0.928,
+      "l2_acc": 0.8834,
+      "l2_macro_f1": 0.8143
+    },
+    "secondary_role": {
+      "hybrid_gate_thr": 0.4,
+      "hybrid_p": 0.4775,
+      "hybrid_r": 0.8822,
+      "hybrid_f1": 0.6196,
+      "hybrid_f1_at_05": 0.625,
+      "cond_secondary_n": 433,
+      "cond_secondary_top1_acc": 0.6674,
+      "cond_secondary_top3_acc": 0.8637,
+      "joint_role_set_p": 0.8111,
+      "joint_role_set_r": 0.9203,
+      "joint_role_set_f1": 0.8425
+    },
+    "seniority": {
+      "macro_f1_7cls": 0.7213,
+      "macro_f1_7cls_at_05": 0.7218,
+      "acc_7cls": 0.7177,
+      "has_signal_f1": 0.8758,
+      "specified_acc_given_gold_spec": 0.7342,
+      "ordinal_mae_specified": 0.2978,
+      "ordinal_within1_specified": 0.9336
+    },
+    "is_people_manager": {
+      "macro_f1_3cls": 0.6777,
+      "true_p": 0.5571,
+      "true_r": 0.6393,
+      "true_f1": 0.5954,
+      "false_f1": 0.962,
+      "unspecified_f1": 0.4756
+    },
+    "industry_vertical": {
+      "acc_18cls": 0.6791,
+      "macro_f1_18cls": 0.6481,
+      "worst_3": [
+        [
+          "other_or_unknown",
+          0.2273
+        ],
+        [
+          "energy_green_utilities",
+          0.4918
+        ],
+        [
+          "software_internet_ai",
+          0.5185
+        ]
+      ],
+      "best_3": [
+        [
+          "healthcare_biotech_pharma",
+          0.8321
+        ],
+        [
+          "education_research_training",
+          0.8551
+        ],
+        [
+          "fnb_hospitality_travel",
+          0.8593
+        ]
+      ]
+    },
+    "industry_vertical_company_only": {
+      "acc_18cls": 0.6938,
+      "macro_f1_18cls": 0.66,
+      "worst_3": [
+        [
+          "other_or_unknown",
+          0.2766
+        ],
+        [
+          "software_internet_ai",
+          0.52
+        ],
+        [
+          "energy_green_utilities",
+          0.5231
+        ]
+      ],
+      "best_3": [
+        [
+          "education_research_training",
+          0.8209
+        ],
+        [
+          "healthcare_biotech_pharma",
+          0.8321
+        ],
+        [
+          "fnb_hospitality_travel",
+          0.8634
+        ]
+      ]
+    },
+    "industry_vertical_text_only": {
+      "acc_18cls": 0.6295,
+      "macro_f1_18cls": 0.5837,
+      "worst_3": [
+        [
+          "energy_green_utilities",
+          0.2857
+        ],
+        [
+          "other_or_unknown",
+          0.2946
+        ],
+        [
+          "professional_legal_hr_consulting",
+          0.3095
+        ]
+      ],
+      "best_3": [
+        [
+          "education_research_training",
+          0.7597
+        ],
+        [
+          "healthcare_biotech_pharma",
+          0.7726
+        ],
+        [
+          "fnb_hospitality_travel",
+          0.8593
+        ]
+      ]
+    },
+    "ai_adoption_raw": {
+      "macro_f1": 0.7597,
+      "acc": 0.9596,
+      "ai_hard_neg_n": 110,
+      "ai_hard_neg_fpr": 0.1,
+      "per_class": {
+        "none": {
+          "p": 0.9987,
+          "r": 0.9686,
+          "f1": 0.9834,
+          "support": 1531
+        },
+        "ai_user": {
+          "p": 0.6,
+          "r": 0.8095,
+          "f1": 0.6892,
+          "support": 63
+        },
+        "ai_integrator": {
+          "p": 0.381,
+          "r": 0.8,
+          "f1": 0.5161,
+          "support": 20
+        },
+        "ai_builder": {
+          "p": 0.8095,
+          "r": 0.8947,
+          "f1": 0.85,
+          "support": 19
+        }
+      }
+    },
+    "ai_adoption_dev_calibrated": {
+      "macro_f1": 0.7736,
+      "acc": 0.9651,
+      "ai_hard_neg_n": 110,
+      "ai_hard_neg_fpr": 0.0727,
+      "per_class": {
+        "none": {
+          "p": 0.9954,
+          "r": 0.9791,
+          "f1": 0.9872,
+          "support": 1531
+        },
+        "ai_user": {
+          "p": 0.7,
+          "r": 0.6667,
+          "f1": 0.6829,
+          "support": 63
+        },
+        "ai_integrator": {
+          "p": 0.375,
+          "r": 0.9,
+          "f1": 0.5294,
+          "support": 20
+        },
+        "ai_builder": {
+          "p": 0.8947,
+          "r": 0.8947,
+          "f1": 0.8947,
+          "support": 19
+        }
+      }
+    }
+  },
+  "quality_flag_eval": {
+    "clean_n": 1633,
+    "real_flagged_n": 20,
+    "real_mismatch_n": 16,
+    "real_non_jd_n": 4,
+    "real_auroc": 0.9321,
+    "real_pr_auc": 0.5039,
+    "real_recall_at_fpr_1pct": 0.6,
+    "real_recall_at_fpr_2pct": 0.7,
+    "real_recall_at_fpr_5pct": 0.8,
+    "real_mismatch_recall_at_fpr_2pct": 0.6875,
+    "real_non_jd_recall_at_fpr_2pct": 0.75,
+    "real_f1_at_05": 0.3846,
+    "clean_fpr_at_05": 0.0006,
+    "synth_mismatch_n": 200,
+    "synth_mismatch_auroc": 0.9583,
+    "synth_mismatch_recall_at_fpr_2pct": 0.785,
+    "synth_mismatch_f1_at_05": 0.682,
+    "qf_thr_dev": 0.1038,
+    "real_f1_at_dev_thr": 0.4127,
+    "real_recall_at_dev_thr": 0.65,
+    "clean_fpr_at_dev_thr": 0.0184,
+    "synth_f1_at_dev_thr": 0.8083
+  },
+  "golden_300_dev_f1": {
+    "thresholds": {
+      "thr_ascii": 0.0,
+      "thr_cjk": 0.25
+    },
+    "roles": {
+      "l1_acc": 0.9038,
+      "l2_acc": 0.8419,
+      "l2_macro_f1": 0.7808,
+      "clear_l2_acc": 0.9402,
+      "hybrid_l2_acc": 0.6699,
+      "conf70_cov": 0.5911,
+      "conf70_acc": 0.9186,
+      "oot_rejection_recall": 0.3333,
+      "in_tax_retention": 0.8625,
+      "accepted_l2_acc": 0.8367,
+      "oot_auroc_p_oot": 0.6544,
+      "oot_auroc_energy": 0.8442
+    },
+    "skills": {
+      "overall_strict": {
+        "p": 0.5877,
+        "r": 0.6961,
+        "f1": 0.6373
+      },
+      "overall_relaxed": {
+        "p": 0.629,
+        "r": 0.7496,
+        "f1": 0.684
+      },
+      "ascii_strict": {
+        "p": 0.6709,
+        "r": 0.6421,
+        "f1": 0.6562
+      },
+      "cjk_strict": {
+        "p": 0.5355,
+        "r": 0.7453,
+        "f1": 0.6232
+      },
+      "ultra_long_strict": {
+        "p": 0.636,
+        "r": 0.6298,
+        "f1": 0.6329
+      },
+      "negated_leaked": 1,
+      "negated_total": 11,
+      "hallucinations": 0,
+      "by_category": {
+        "hardware": {
+          "support": 163,
+          "recall": 0.5706,
+          "relaxed_recall": 0.6012,
+          "missed": 70,
+          "logit_buckets": {
+            "sub_thr_m15_to_thr": 42,
+            "deep_below_m15": 28,
+            "hit": 93
+          },
+          "top_missed": [
+            "probabilistic tolerance analysis",
+            "tolerance chain design",
+            "Product Support Engineering",
+            "Electrical Engineering",
+            "維護保養",
+            "生產設備之維護",
+            "motion",
+            "mechanical",
+            "Analog Applications Engineering",
+            "Field Applications Engineering",
+            "switching power supplies",
+            "power management"
+          ]
+        },
+        "healthcare_clinical": {
+          "support": 67,
+          "recall": 0.6119,
+          "relaxed_recall": 0.6866,
+          "missed": 26,
+          "logit_buckets": {
+            "hit": 41,
+            "sub_thr_m15_to_thr": 21,
+            "deep_below_m15": 5
+          },
+          "top_missed": [
+            "用藥記錄",
+            "感染之控制",
+            "kontrol obat",
+            "NHI",
+            "phục hồi chức năng",
+            "hồ sơ bệnh án",
+            "báo cáo y khoa",
+            "bảo mật thông tin bệnh nhân",
+            "牙科器械清潔與消毒",
+            "口腔衛生及保健",
+            "Taiwan NHI reimbursement",
+            "Oncology"
+          ]
+        },
+        "security": {
+          "support": 13,
+          "recall": 0.6154,
+          "relaxed_recall": 0.6923,
+          "missed": 5,
+          "logit_buckets": {
+            "hit": 8,
+            "deep_below_m15": 3,
+            "sub_thr_m15_to_thr": 2
+          },
+          "top_missed": [
+            "Biometric",
+            "HIPAA",
+            "system hardening",
+            "security best practices",
+            "secure video playback"
+          ]
+        },
+        "soft_skill": {
+          "support": 219,
+          "recall": 0.6347,
+          "relaxed_recall": 0.6804,
+          "missed": 80,
+          "logit_buckets": {
+            "sub_thr_m15_to_thr": 63,
+            "deep_below_m15": 17,
+            "hit": 139
+          },
+          "top_missed": [
+            "communication",
+            "溝通",
+            "organizational skills",
+            "interpersonal",
+            "溝通協調",
+            "presentation",
+            "獨立帶班",
+            "problem-solving",
+            "teamwork",
+            "Client Communication",
+            "問題解決",
+            "written and verbal communication"
+          ]
+        },
+        "finance_legal": {
+          "support": 263,
+          "recall": 0.6654,
+          "relaxed_recall": 0.7414,
+          "missed": 88,
+          "logit_buckets": {
+            "hit": 175,
+            "sub_thr_m15_to_thr": 74,
+            "deep_below_m15": 14
+          },
+          "top_missed": [
+            "現金收付",
+            "財報",
+            "管理會計",
+            "採購預算",
+            "核對帳務",
+            "valuer",
+            "pricing and valuation",
+            "budget operasional",
+            "costing produksi",
+            "製造成本",
+            "標準成本",
+            "管理會計報表"
+          ]
+        },
+        "business": {
+          "support": 623,
+          "recall": 0.6758,
+          "relaxed_recall": 0.7271,
+          "missed": 202,
+          "logit_buckets": {
+            "hit": 421,
+            "sub_thr_m15_to_thr": 151,
+            "deep_below_m15": 51
+          },
+          "top_missed": [
+            "採購",
+            "業務",
+            "ERP",
+            "marketing",
+            "sales",
+            "reporting",
+            "物流",
+            "銷售",
+            "店務營運管理",
+            "國際貿易流程",
+            "進出口報關流程",
+            "物流調配"
+          ]
+        },
+        "data": {
+          "support": 53,
+          "recall": 0.6792,
+          "relaxed_recall": 0.7358,
+          "missed": 17,
+          "logit_buckets": {
+            "hit": 36,
+            "sub_thr_m15_to_thr": 9,
+            "deep_below_m15": 8
+          },
+          "top_missed": [
+            "成效追蹤",
+            "data-contract/schema",
+            "pipelines",
+            "time-series data",
+            "Operations research",
+            "graph-based ML",
+            "prompt/context design",
+            "explainability",
+            "data tracking",
+            "data hasil produksi",
+            "performance analyses",
+            "statistical tools"
+          ]
+        },
+        "construction_mep": {
+          "support": 103,
+          "recall": 0.699,
+          "relaxed_recall": 0.767,
+          "missed": 31,
+          "logit_buckets": {
+            "hit": 72,
+            "sub_thr_m15_to_thr": 27,
+            "deep_below_m15": 4
+          },
+          "top_missed": [
+            "安全衛生",
+            "弱電系統維護",
+            "基礎水電",
+            "施工管理",
+            "管路配置",
+            "建築",
+            "土木",
+            "景觀",
+            "維修保養",
+            "修繕",
+            "heat recovery systems",
+            "工程界面協調"
+          ]
+        },
+        "framework": {
+          "support": 17,
+          "recall": 0.7059,
+          "relaxed_recall": 0.8235,
+          "missed": 5,
+          "logit_buckets": {
+            "hit": 12,
+            "sub_thr_m15_to_thr": 3,
+            "deep_below_m15": 2
+          },
+          "top_missed": [
+            "component architecture",
+            "API design",
+            ".NET",
+            "micro-frontend",
+            "agent frameworks"
+          ]
+        },
+        "design": {
+          "support": 87,
+          "recall": 0.7241,
+          "relaxed_recall": 0.7701,
+          "missed": 24,
+          "logit_buckets": {
+            "hit": 63,
+            "sub_thr_m15_to_thr": 15,
+            "deep_below_m15": 9
+          },
+          "top_missed": [
+            "素材製作",
+            "fotografi",
+            "produksi cetak",
+            "conversational interfaces",
+            "UI/UX design",
+            "interaction design",
+            "空間裝置",
+            "商品包裝",
+            "基礎影像處理",
+            "印刷",
+            "影音企劃",
+            "上字幕"
+          ]
+        },
+        "other": {
+          "support": 298,
+          "recall": 0.7248,
+          "relaxed_recall": 0.7886,
+          "missed": 82,
+          "logit_buckets": {
+            "hit": 216,
+            "deep_below_m15": 19,
+            "sub_thr_m15_to_thr": 63
+          },
+          "top_missed": [
+            "點餐",
+            "ACG 文化",
+            "authenticator",
+            "architecture",
+            "舞蹈技術",
+            "流程圖繪製",
+            "OPI",
+            "VRI",
+            "軟體測試",
+            "TPC/UDP",
+            "Filter語法分析",
+            "full-stack development"
+          ]
+        },
+        "devops": {
+          "support": 43,
+          "recall": 0.7442,
+          "relaxed_recall": 0.7674,
+          "missed": 11,
+          "logit_buckets": {
+            "hit": 32,
+            "deep_below_m15": 7,
+            "sub_thr_m15_to_thr": 4
+          },
+          "top_missed": [
+            "Platform Engineering",
+            "writing tests",
+            "SRE",
+            "Helm",
+            "Skaffold",
+            "Code Reviews",
+            "configuration management",
+            "system administration",
+            "Linux",
+            "Nx"
+          ]
+        },
+        "office": {
+          "support": 168,
+          "recall": 0.8214,
+          "relaxed_recall": 0.8512,
+          "missed": 30,
+          "logit_buckets": {
+            "hit": 138,
+            "deep_below_m15": 3,
+            "sub_thr_m15_to_thr": 27
+          },
+          "top_missed": [
+            "administrasi",
+            "進階函數",
+            "Công tác lễ tân",
+            "computer literacy",
+            "OFFICE辦公室軟體",
+            "內部行政作業",
+            "校對",
+            "行程管理",
+            "撰寫計畫報告",
+            "管理行事曆",
+            "整理歸檔",
+            "會議記錄"
+          ]
+        },
+        "natural_language": {
+          "support": 72,
+          "recall": 0.8889,
+          "relaxed_recall": 0.9722,
+          "missed": 8,
+          "logit_buckets": {
+            "hit": 64,
+            "deep_below_m15": 4,
+            "sub_thr_m15_to_thr": 4
+          },
+          "top_missed": [
+            "English reading and writing",
+            "Interpreting",
+            "英文",
+            "Multilingual",
+            "English",
+            "Spanish",
+            "tiếng Việt",
+            "chứng chỉ tiếng Anh"
+          ]
+        },
+        "database": {
+          "support": 18,
+          "recall": 0.8889,
+          "relaxed_recall": 0.8889,
+          "missed": 2,
+          "logit_buckets": {
+            "hit": 16,
+            "deep_below_m15": 1,
+            "sub_thr_m15_to_thr": 1
+          },
+          "top_missed": [
+            "Vector Databases",
+            "pgvector"
+          ]
+        },
+        "cloud": {
+          "support": 21,
+          "recall": 0.9524,
+          "relaxed_recall": 0.9524,
+          "missed": 1,
+          "logit_buckets": {
+            "sub_thr_m15_to_thr": 1,
+            "hit": 20
+          },
+          "top_missed": [
+            "cloud infrastructure"
+          ]
+        },
+        "programming_language": {
+          "support": 16,
+          "recall": 1.0,
+          "relaxed_recall": 1.0,
+          "missed": 0,
+          "logit_buckets": {
+            "hit": 16
+          },
+          "top_missed": []
+        }
+      }
+    },
+    "residual_role_errors": [
+      {
+        "golden_id": "GOLD-0007",
+        "ambiguity": "HYBRID",
+        "title": "Chuyên viên Kinh doanh",
+        "gold_l2": "financial_services_broker",
+        "pred_l2": "sales",
+        "conf": 0.571
+      },
+      {
+        "golden_id": "GOLD-0009",
+        "ambiguity": "BORDERLINE_OOT",
+        "title": "Specialist, Handbags & Fashion",
+        "gold_l2": "sales",
+        "pred_l2": "procurement_specialist",
+        "conf": 0.524
+      },
+      {
+        "golden_id": "GOLD-0011",
+        "ambiguity": "HYBRID",
+        "title": "Staff Software Engineer",
+        "gold_l2": "software_engineer",
+        "pred_l2": "backend_engineer",
+        "conf": 0.494
+      },
+      {
+        "golden_id": "GOLD-0033",
+        "ambiguity": "HYBRID",
+        "title": "現場儲備幹部",
+        "gold_l2": "process_engineer",
+        "pred_l2": "production_operator",
+        "conf": 0.596
+      },
+      {
+        "golden_id": "GOLD-0035",
+        "ambiguity": "HYBRID",
+        "title": "[寵物好事/松山區八德門市]儲備幹部",
+        "gold_l2": "store_manager",
+        "pred_l2": "retail_associate",
+        "conf": 0.517
+      },
+      {
+        "golden_id": "GOLD-0051",
+        "ambiguity": "HYBRID",
+        "title": "英文業務助理",
+        "gold_l2": "administrative_assistant",
+        "pred_l2": "sales",
+        "conf": 0.157
+      },
+      {
+        "golden_id": "GOLD-0053",
+        "ambiguity": "HYBRID",
+        "title": "資安技術顧問(Technical Consutant,熟高科技製造業)",
+        "gold_l2": "implementation_consultant",
+        "pred_l2": "security_engineer",
+        "conf": 0.657
+      },
+      {
+        "golden_id": "GOLD-0054",
+        "ambiguity": "HYBRID",
+        "title": "Field Service Engineer-Taichung",
+        "gold_l2": "field_application_engineer",
+        "pred_l2": "equipment_engineer",
+        "conf": 0.624
+      },
+      {
+        "golden_id": "GOLD-0091",
+        "ambiguity": "HYBRID",
+        "title": "Admin Produksi - 生产文员",
+        "gold_l2": "administrative_assistant",
+        "pred_l2": "content_editor_translator",
+        "conf": 0.912
+      },
+      {
+        "golden_id": "GOLD-0093",
+        "ambiguity": "HYBRID",
+        "title": "行政專員",
+        "gold_l2": "operations",
+        "pred_l2": "administrative_assistant",
+        "conf": 0.413
+      },
+      {
+        "golden_id": "GOLD-0094",
+        "ambiguity": "HYBRID",
+        "title": "專案管理師",
+        "gold_l2": "product_manager",
+        "pred_l2": "project_manager",
+        "conf": 0.884
+      },
+      {
+        "golden_id": "GOLD-0097",
+        "ambiguity": "HYBRID",
+        "title": "Admin Keuangan",
+        "gold_l2": "administrative_assistant",
+        "pred_l2": "finance_accounting",
+        "conf": 0.68
+      },
+      {
+        "golden_id": "GOLD-0103",
+        "ambiguity": "CLEAR",
+        "title": "內場人員 (兼職17:00-22:00)",
+        "gold_l2": "food_service_worker",
+        "pred_l2": "cook",
+        "conf": 0.953
+      },
+      {
+        "golden_id": "GOLD-0104",
+        "ambiguity": "CLEAR",
+        "title": "內場人員",
+        "gold_l2": "food_service_worker",
+        "pred_l2": "cook",
+        "conf": 0.975
+      },
+      {
+        "golden_id": "GOLD-0106",
+        "ambiguity": "HYBRID",
+        "title": "企業合作夥伴經理",
+        "gold_l2": "customer_success",
+        "pred_l2": "sales",
+        "conf": 0.535
+      },
+      {
+        "golden_id": "GOLD-0111",
+        "ambiguity": "HYBRID",
+        "title": "內勤業務專員",
+        "gold_l2": "logistics_specialist",
+        "pred_l2": "sales",
+        "conf": 0.416
+      },
+      {
+        "golden_id": "GOLD-0118",
+        "ambiguity": "HYBRID",
+        "title": "Growth & Business Operations Coordinator",
+        "gold_l2": "sales",
+        "pred_l2": "operations",
+        "conf": 0.915
+      },
+      {
+        "golden_id": "GOLD-0124",
+        "ambiguity": "HYBRID",
+        "title": "Anti-Fraud",
+        "gold_l2": "operations",
+        "pred_l2": "finance_accounting",
+        "conf": 0.741
+      },
+      {
+        "golden_id": "GOLD-0126",
+        "ambiguity": "HYBRID",
+        "title": "經銷商發展與服務培訓專員 Dealer Development & Training Specialist",
+        "gold_l2": "operations",
+        "pred_l2": "hr",
+        "conf": 0.172
+      },
+      {
+        "golden_id": "GOLD-0127",
+        "ambiguity": "HYBRID",
+        "title": "文件管理師【台北】",
+        "gold_l2": "manufacturing_quality_engineer",
+        "pred_l2": "administrative_assistant",
+        "conf": 0.411
+      },
+      {
+        "golden_id": "GOLD-0129",
+        "ambiguity": "CLEAR",
+        "title": "Overseas Solution Architect — Liquid Cooling & AI Data Center Infrastructure",
+        "gold_l2": "field_application_engineer",
+        "pred_l2": "implementation_consultant",
+        "conf": 0.325
+      },
+      {
+        "golden_id": "GOLD-0146",
+        "ambiguity": "CLEAR",
+        "title": "資安業務",
+        "gold_l2": "sales",
+        "pred_l2": "security_engineer",
+        "conf": 0.749
+      },
+      {
+        "golden_id": "GOLD-0156",
+        "ambiguity": "CLEAR",
+        "title": "Private Client Advisor",
+        "gold_l2": "sales",
+        "pred_l2": "financial_services_broker",
+        "conf": 0.234
+      },
+      {
+        "golden_id": "GOLD-0172",
+        "ambiguity": "HYBRID",
+        "title": "台中-夜班行政儲備幹部 薪40,000~55,000元 月休8天",
+        "gold_l2": "operations",
+        "pred_l2": "customer_support",
+        "conf": 0.879
+      },
+      {
+        "golden_id": "GOLD-0177",
+        "ambiguity": "HYBRID",
+        "title": "電商小幫手",
+        "gold_l2": "operations",
+        "pred_l2": "customer_support",
+        "conf": 0.576
+      },
+      {
+        "golden_id": "GOLD-0195",
+        "ambiguity": "HYBRID",
+        "title": "【日商】資深行銷顧問(Account executive)|提案策略 × 新規開發 × 日語溝通|每周1日遠端",
+        "gold_l2": "civil_construction_engineer",
+        "pred_l2": "sales",
+        "conf": 0.379
+      },
+      {
+        "golden_id": "GOLD-0199",
+        "ambiguity": "HYBRID",
+        "title": "執行長特助",
+        "gold_l2": "operations",
+        "pred_l2": "administrative_assistant",
+        "conf": 0.328
+      },
+      {
+        "golden_id": "GOLD-0201",
+        "ambiguity": "HYBRID",
+        "title": "【客服工程部】監造助理工程師(新竹)",
+        "gold_l2": "civil_construction_engineer",
+        "pred_l2": "mep_electrical_technician",
+        "conf": 0.816
+      },
+      {
+        "golden_id": "GOLD-0205",
+        "ambiguity": "HYBRID",
+        "title": "Solution Advisor Manager (AI Expertise)",
+        "gold_l2": "sales",
+        "pred_l2": "implementation_consultant",
+        "conf": 0.88
+      },
+      {
+        "golden_id": "GOLD-0210",
+        "ambiguity": "HYBRID",
+        "title": "營運管理師",
+        "gold_l2": "operations",
+        "pred_l2": "logistics_specialist",
+        "conf": 0.534
+      },
+      {
+        "golden_id": "GOLD-0216",
+        "ambiguity": "HYBRID",
+        "title": "Regional Service Manager - Liquid Cooling",
+        "gold_l2": "operations",
+        "pred_l2": "equipment_engineer",
+        "conf": 0.216
+      },
+      {
+        "golden_id": "GOLD-0217",
+        "ambiguity": "HYBRID",
+        "title": "國際電商行銷助理",
+        "gold_l2": "operations",
+        "pred_l2": "marketing",
+        "conf": 0.919
+      },
+      {
+        "golden_id": "GOLD-0244",
+        "ambiguity": "HYBRID",
+        "title": "Partner Support & Drone Demonstrations Coordinator - Taiwan (M/F)",
+        "gold_l2": "sales",
+        "pred_l2": "project_manager",
+        "conf": 0.184
+      },
+      {
+        "golden_id": "GOLD-0245",
+        "ambiguity": "HYBRID",
+        "title": "動物健康產品專業顧問",
+        "gold_l2": "marketing",
+        "pred_l2": "pet_groomer_vet",
+        "conf": 0.844
+      },
+      {
+        "golden_id": "GOLD-0256",
+        "ambiguity": "HYBRID",
+        "title": "HRDGA-EXIM Coordinator",
+        "gold_l2": "logistics_specialist",
+        "pred_l2": "hr",
+        "conf": 0.819
+      },
+      {
+        "golden_id": "GOLD-0259",
+        "ambiguity": "HYBRID",
+        "title": "Software Engineer",
+        "gold_l2": "software_engineer",
+        "pred_l2": "fullstack_engineer",
+        "conf": 0.439
+      },
+      {
+        "golden_id": "GOLD-0261",
+        "ambiguity": "CLEAR",
+        "title": "離婚證人(雲林褒忠)",
+        "gold_l2": "sales",
+        "pred_l2": "legal",
+        "conf": 0.377
+      },
+      {
+        "golden_id": "GOLD-0262",
+        "ambiguity": "CLEAR",
+        "title": "Nhân viên bán hàng",
+        "gold_l2": "sales",
+        "pred_l2": "retail_associate",
+        "conf": 0.621
+      },
+      {
+        "golden_id": "GOLD-0264",
+        "ambiguity": "CLEAR",
+        "title": "拉亞漢堡杭南門市儲備幹部(此為現場徵才活動職缺)",
+        "gold_l2": "food_service_worker",
+        "pred_l2": "store_manager",
+        "conf": 0.557
+      },
+      {
+        "golden_id": "GOLD-0266",
+        "ambiguity": "CLEAR",
+        "title": "Senior Software Engineer, Platform Portability",
+        "gold_l2": "embedded_engineer",
+        "pred_l2": "software_engineer",
+        "conf": 0.474
+      },
+      {
+        "golden_id": "GOLD-0268",
+        "ambiguity": "HYBRID",
+        "title": "醫材業務專員-北區(桃竹區)",
+        "gold_l2": "customer_success",
+        "pred_l2": "sales",
+        "conf": 0.605
+      },
+      {
+        "golden_id": "GOLD-0279",
+        "ambiguity": "HYBRID",
+        "title": "業務部_業務助理",
+        "gold_l2": "administrative_assistant",
+        "pred_l2": "sales",
+        "conf": 0.146
+      },
+      {
+        "golden_id": "GOLD-0287",
+        "ambiguity": "HYBRID",
+        "title": "繪圖工程師",
+        "gold_l2": "civil_construction_engineer",
+        "pred_l2": "mep_electrical_technician",
+        "conf": 0.693
+      },
+      {
+        "golden_id": "GOLD-0291",
+        "ambiguity": "HYBRID",
+        "title": "西工師父",
+        "gold_l2": "production_operator",
+        "pred_l2": "mep_electrical_technician",
+        "conf": 0.392
+      },
+      {
+        "golden_id": "GOLD-0296",
+        "ambiguity": "CLEAR",
+        "title": "行銷專員",
+        "gold_l2": "project_manager",
+        "pred_l2": "marketing",
+        "conf": 0.832
+      },
+      {
+        "golden_id": "GOLD-0300",
+        "ambiguity": "CLEAR",
+        "title": "Nhân viên bán hàng OTC/GT (khẩu trang Perfetta)",
+        "gold_l2": "sales",
+        "pred_l2": "retail_associate",
+        "conf": 0.493
+      }
+    ]
+  },
+  "golden_300_dev_f15_recall": {
+    "thresholds": {
+      "thr_ascii": -0.5,
+      "thr_cjk": -0.25
+    },
+    "roles": {
+      "l1_acc": 0.9038,
+      "l2_acc": 0.8419,
+      "l2_macro_f1": 0.7808,
+      "clear_l2_acc": 0.9402,
+      "hybrid_l2_acc": 0.6699,
+      "conf70_cov": 0.5911,
+      "conf70_acc": 0.9186,
+      "oot_rejection_recall": 0.3333,
+      "in_tax_retention": 0.8625,
+      "accepted_l2_acc": 0.8367,
+      "oot_auroc_p_oot": 0.6544,
+      "oot_auroc_energy": 0.8442
+    },
+    "skills": {
+      "overall_strict": {
+        "p": 0.4922,
+        "r": 0.8017,
+        "f1": 0.6099
+      },
+      "overall_relaxed": {
+        "p": 0.5211,
+        "r": 0.8525,
+        "f1": 0.6468
+      },
+      "ascii_strict": {
+        "p": 0.5938,
+        "r": 0.7393,
+        "f1": 0.6586
+      },
+      "cjk_strict": {
+        "p": 0.4339,
+        "r": 0.8586,
+        "f1": 0.5765
+      },
+      "ultra_long_strict": {
+        "p": 0.5548,
+        "r": 0.7282,
+        "f1": 0.6298
+      },
+      "negated_leaked": 2,
+      "negated_total": 11,
+      "hallucinations": 0,
+      "by_category": {
+        "security": {
+          "support": 13,
+          "recall": 0.6154,
+          "relaxed_recall": 0.6923,
+          "missed": 5,
+          "logit_buckets": {
+            "hit": 8,
+            "deep_below_m15": 3,
+            "sub_thr_m15_to_thr": 2
+          },
+          "top_missed": [
+            "Biometric",
+            "HIPAA",
+            "system hardening",
+            "security best practices",
+            "secure video playback"
+          ]
+        },
+        "hardware": {
+          "support": 163,
+          "recall": 0.6503,
+          "relaxed_recall": 0.7239,
+          "missed": 57,
+          "logit_buckets": {
+            "hit": 106,
+            "deep_below_m15": 28,
+            "sub_thr_m15_to_thr": 29
+          },
+          "top_missed": [
+            "tolerance chain design",
+            "Product Support Engineering",
+            "Electrical Engineering",
+            "維護保養",
+            "生產設備之維護",
+            "motion",
+            "mechanical",
+            "Field Applications Engineering",
+            "switching power supplies",
+            "laboratory test equipment",
+            "AI server power",
+            "800V/48V architectures"
+          ]
+        },
+        "healthcare_clinical": {
+          "support": 67,
+          "recall": 0.7463,
+          "relaxed_recall": 0.8209,
+          "missed": 17,
+          "logit_buckets": {
+            "hit": 50,
+            "sub_thr_m15_to_thr": 12,
+            "deep_below_m15": 5
+          },
+          "top_missed": [
+            "感染之控制",
+            "kontrol obat",
+            "hồ sơ bệnh án",
+            "báo cáo y khoa",
+            "bảo mật thông tin bệnh nhân",
+            "Taiwan NHI reimbursement",
+            "Immuno-Oncology",
+            "Lung Cancer",
+            "Renal Cell Carcinoma",
+            "Urothelial Carcinoma",
+            "資源連結與轉介",
+            "個案討論"
+          ]
+        },
+        "framework": {
+          "support": 17,
+          "recall": 0.7647,
+          "relaxed_recall": 0.8235,
+          "missed": 4,
+          "logit_buckets": {
+            "hit": 13,
+            "sub_thr_m15_to_thr": 2,
+            "deep_below_m15": 2
+          },
+          "top_missed": [
+            "component architecture",
+            ".NET",
+            "micro-frontend",
+            "agent frameworks"
+          ]
+        },
+        "data": {
+          "support": 53,
+          "recall": 0.7736,
+          "relaxed_recall": 0.7925,
+          "missed": 12,
+          "logit_buckets": {
+            "hit": 41,
+            "sub_thr_m15_to_thr": 4,
+            "deep_below_m15": 8
+          },
+          "top_missed": [
+            "成效追蹤",
+            "data-contract/schema",
+            "pipelines",
+            "time-series data",
+            "Operations research",
+            "graph-based ML",
+            "prompt/context design",
+            "explainability",
+            "data hasil produksi",
+            "performance analyses",
+            "statistical tools",
+            "資料交換介面"
+          ]
+        },
+        "soft_skill": {
+          "support": 219,
+          "recall": 0.7763,
+          "relaxed_recall": 0.8402,
+          "missed": 49,
+          "logit_buckets": {
+            "sub_thr_m15_to_thr": 32,
+            "hit": 170,
+            "deep_below_m15": 17
+          },
+          "top_missed": [
+            "communication",
+            "溝通",
+            "presentation",
+            "獨立帶班",
+            "problem-solving",
+            "Client Communication",
+            "written and verbal communication",
+            "情緒智商",
+            "邏輯推理",
+            "đào tạo nhân viên",
+            "自我管理時間",
+            "organization"
+          ]
+        },
+        "devops": {
+          "support": 43,
+          "recall": 0.7907,
+          "relaxed_recall": 0.814,
+          "missed": 9,
+          "logit_buckets": {
+            "hit": 34,
+            "deep_below_m15": 7,
+            "sub_thr_m15_to_thr": 2
+          },
+          "top_missed": [
+            "Platform Engineering",
+            "writing tests",
+            "Helm",
+            "Skaffold",
+            "Code Reviews",
+            "configuration management",
+            "system administration",
+            "Linux"
+          ]
+        },
+        "business": {
+          "support": 623,
+          "recall": 0.7978,
+          "relaxed_recall": 0.8379,
+          "missed": 126,
+          "logit_buckets": {
+            "hit": 497,
+            "sub_thr_m15_to_thr": 75,
+            "deep_below_m15": 51
+          },
+          "top_missed": [
+            "業務",
+            "ERP",
+            "marketing",
+            "reporting",
+            "採購",
+            "店務營運管理",
+            "process and operational improvements",
+            "bất động sản",
+            "operasional klinik",
+            "業務推廣",
+            "Lập kế hoạch nhân sự",
+            "電商"
+          ]
+        },
+        "finance_legal": {
+          "support": 263,
+          "recall": 0.8061,
+          "relaxed_recall": 0.8707,
+          "missed": 51,
+          "logit_buckets": {
+            "hit": 212,
+            "deep_below_m15": 14,
+            "sub_thr_m15_to_thr": 37
+          },
+          "top_missed": [
+            "財報",
+            "valuer",
+            "pricing and valuation",
+            "budget operasional",
+            "costing produksi",
+            "製造成本",
+            "標準成本",
+            "管理會計報表",
+            "現金流預測",
+            "預算編製",
+            "股務相關法令",
+            "Financial markets"
+          ]
+        },
+        "other": {
+          "support": 298,
+          "recall": 0.8154,
+          "relaxed_recall": 0.8725,
+          "missed": 55,
+          "logit_buckets": {
+            "hit": 243,
+            "deep_below_m15": 19,
+            "sub_thr_m15_to_thr": 36
+          },
+          "top_missed": [
+            "ACG 文化",
+            "architecture",
+            "舞蹈技術",
+            "流程圖繪製",
+            "VRI",
+            "軟體測試",
+            "Filter語法分析",
+            "貨車(手排)",
+            "飲料甜點",
+            "software engineering",
+            "客戶品質改善",
+            "稽核管理"
+          ]
+        },
+        "construction_mep": {
+          "support": 103,
+          "recall": 0.8155,
+          "relaxed_recall": 0.8835,
+          "missed": 19,
+          "logit_buckets": {
+            "hit": 84,
+            "sub_thr_m15_to_thr": 15,
+            "deep_below_m15": 4
+          },
+          "top_missed": [
+            "基礎水電",
+            "建築",
+            "土木",
+            "景觀",
+            "修繕",
+            "heat recovery systems",
+            "太陽能",
+            "機電圖說",
+            "施工安全檢查",
+            "工作許可證",
+            "安全衛生",
+            "高益系統AWM軟體"
+          ]
+        },
+        "design": {
+          "support": 87,
+          "recall": 0.8276,
+          "relaxed_recall": 0.8506,
+          "missed": 15,
+          "logit_buckets": {
+            "hit": 72,
+            "sub_thr_m15_to_thr": 6,
+            "deep_below_m15": 9
+          },
+          "top_missed": [
+            "素材製作",
+            "produksi cetak",
+            "conversational interfaces",
+            "UI/UX design",
+            "空間裝置",
+            "印刷",
+            "影音企劃",
+            "轉場",
+            "音效",
+            "rapid field prototyping",
+            "2D drawings",
+            "3D繪圖工具"
+          ]
+        },
+        "office": {
+          "support": 168,
+          "recall": 0.8929,
+          "relaxed_recall": 0.9286,
+          "missed": 18,
+          "logit_buckets": {
+            "hit": 150,
+            "deep_below_m15": 3,
+            "sub_thr_m15_to_thr": 15
+          },
+          "top_missed": [
+            "administrasi",
+            "Công tác lễ tân",
+            "computer literacy",
+            "內部行政作業",
+            "撰寫計畫報告",
+            "整理歸檔",
+            "會議記錄",
+            "文書及文件資料處理",
+            "Excel",
+            "Lập các báo cáo",
+            "資料歸納整理",
+            "打字速度快"
+          ]
+        },
+        "natural_language": {
+          "support": 72,
+          "recall": 0.9028,
+          "relaxed_recall": 0.9722,
+          "missed": 7,
+          "logit_buckets": {
+            "hit": 65,
+            "deep_below_m15": 4,
+            "sub_thr_m15_to_thr": 3
+          },
+          "top_missed": [
+            "English reading and writing",
+            "Interpreting",
+            "Multilingual",
+            "English",
+            "Spanish",
+            "tiếng Việt",
+            "chứng chỉ tiếng Anh"
+          ]
+        },
+        "database": {
+          "support": 18,
+          "recall": 0.9444,
+          "relaxed_recall": 0.9444,
+          "missed": 1,
+          "logit_buckets": {
+            "hit": 17,
+            "deep_below_m15": 1
+          },
+          "top_missed": [
+            "Vector Databases"
+          ]
+        },
+        "cloud": {
+          "support": 21,
+          "recall": 1.0,
+          "relaxed_recall": 1.0,
+          "missed": 0,
+          "logit_buckets": {
+            "hit": 21
+          },
+          "top_missed": []
+        },
+        "programming_language": {
+          "support": 16,
+          "recall": 1.0,
+          "relaxed_recall": 1.0,
+          "missed": 0,
+          "logit_buckets": {
+            "hit": 16
+          },
+          "top_missed": []
+        }
+      }
+    },
+    "residual_role_errors": [
+      {
+        "golden_id": "GOLD-0007",
+        "ambiguity": "HYBRID",
+        "title": "Chuyên viên Kinh doanh",
+        "gold_l2": "financial_services_broker",
+        "pred_l2": "sales",
+        "conf": 0.571
+      },
+      {
+        "golden_id": "GOLD-0009",
+        "ambiguity": "BORDERLINE_OOT",
+        "title": "Specialist, Handbags & Fashion",
+        "gold_l2": "sales",
+        "pred_l2": "procurement_specialist",
+        "conf": 0.524
+      },
+      {
+        "golden_id": "GOLD-0011",
+        "ambiguity": "HYBRID",
+        "title": "Staff Software Engineer",
+        "gold_l2": "software_engineer",
+        "pred_l2": "backend_engineer",
+        "conf": 0.494
+      },
+      {
+        "golden_id": "GOLD-0033",
+        "ambiguity": "HYBRID",
+        "title": "現場儲備幹部",
+        "gold_l2": "process_engineer",
+        "pred_l2": "production_operator",
+        "conf": 0.596
+      },
+      {
+        "golden_id": "GOLD-0035",
+        "ambiguity": "HYBRID",
+        "title": "[寵物好事/松山區八德門市]儲備幹部",
+        "gold_l2": "store_manager",
+        "pred_l2": "retail_associate",
+        "conf": 0.517
+      },
+      {
+        "golden_id": "GOLD-0051",
+        "ambiguity": "HYBRID",
+        "title": "英文業務助理",
+        "gold_l2": "administrative_assistant",
+        "pred_l2": "sales",
+        "conf": 0.157
+      },
+      {
+        "golden_id": "GOLD-0053",
+        "ambiguity": "HYBRID",
+        "title": "資安技術顧問(Technical Consutant,熟高科技製造業)",
+        "gold_l2": "implementation_consultant",
+        "pred_l2": "security_engineer",
+        "conf": 0.657
+      },
+      {
+        "golden_id": "GOLD-0054",
+        "ambiguity": "HYBRID",
+        "title": "Field Service Engineer-Taichung",
+        "gold_l2": "field_application_engineer",
+        "pred_l2": "equipment_engineer",
+        "conf": 0.624
+      },
+      {
+        "golden_id": "GOLD-0091",
+        "ambiguity": "HYBRID",
+        "title": "Admin Produksi - 生产文员",
+        "gold_l2": "administrative_assistant",
+        "pred_l2": "content_editor_translator",
+        "conf": 0.912
+      },
+      {
+        "golden_id": "GOLD-0093",
+        "ambiguity": "HYBRID",
+        "title": "行政專員",
+        "gold_l2": "operations",
+        "pred_l2": "administrative_assistant",
+        "conf": 0.413
+      },
+      {
+        "golden_id": "GOLD-0094",
+        "ambiguity": "HYBRID",
+        "title": "專案管理師",
+        "gold_l2": "product_manager",
+        "pred_l2": "project_manager",
+        "conf": 0.884
+      },
+      {
+        "golden_id": "GOLD-0097",
+        "ambiguity": "HYBRID",
+        "title": "Admin Keuangan",
+        "gold_l2": "administrative_assistant",
+        "pred_l2": "finance_accounting",
+        "conf": 0.68
+      },
+      {
+        "golden_id": "GOLD-0103",
+        "ambiguity": "CLEAR",
+        "title": "內場人員 (兼職17:00-22:00)",
+        "gold_l2": "food_service_worker",
+        "pred_l2": "cook",
+        "conf": 0.953
+      },
+      {
+        "golden_id": "GOLD-0104",
+        "ambiguity": "CLEAR",
+        "title": "內場人員",
+        "gold_l2": "food_service_worker",
+        "pred_l2": "cook",
+        "conf": 0.975
+      },
+      {
+        "golden_id": "GOLD-0106",
+        "ambiguity": "HYBRID",
+        "title": "企業合作夥伴經理",
+        "gold_l2": "customer_success",
+        "pred_l2": "sales",
+        "conf": 0.535
+      },
+      {
+        "golden_id": "GOLD-0111",
+        "ambiguity": "HYBRID",
+        "title": "內勤業務專員",
+        "gold_l2": "logistics_specialist",
+        "pred_l2": "sales",
+        "conf": 0.416
+      },
+      {
+        "golden_id": "GOLD-0118",
+        "ambiguity": "HYBRID",
+        "title": "Growth & Business Operations Coordinator",
+        "gold_l2": "sales",
+        "pred_l2": "operations",
+        "conf": 0.915
+      },
+      {
+        "golden_id": "GOLD-0124",
+        "ambiguity": "HYBRID",
+        "title": "Anti-Fraud",
+        "gold_l2": "operations",
+        "pred_l2": "finance_accounting",
+        "conf": 0.741
+      },
+      {
+        "golden_id": "GOLD-0126",
+        "ambiguity": "HYBRID",
+        "title": "經銷商發展與服務培訓專員 Dealer Development & Training Specialist",
+        "gold_l2": "operations",
+        "pred_l2": "hr",
+        "conf": 0.172
+      },
+      {
+        "golden_id": "GOLD-0127",
+        "ambiguity": "HYBRID",
+        "title": "文件管理師【台北】",
+        "gold_l2": "manufacturing_quality_engineer",
+        "pred_l2": "administrative_assistant",
+        "conf": 0.411
+      },
+      {
+        "golden_id": "GOLD-0129",
+        "ambiguity": "CLEAR",
+        "title": "Overseas Solution Architect — Liquid Cooling & AI Data Center Infrastructure",
+        "gold_l2": "field_application_engineer",
+        "pred_l2": "implementation_consultant",
+        "conf": 0.325
+      },
+      {
+        "golden_id": "GOLD-0146",
+        "ambiguity": "CLEAR",
+        "title": "資安業務",
+        "gold_l2": "sales",
+        "pred_l2": "security_engineer",
+        "conf": 0.749
+      },
+      {
+        "golden_id": "GOLD-0156",
+        "ambiguity": "CLEAR",
+        "title": "Private Client Advisor",
+        "gold_l2": "sales",
+        "pred_l2": "financial_services_broker",
+        "conf": 0.234
+      },
+      {
+        "golden_id": "GOLD-0172",
+        "ambiguity": "HYBRID",
+        "title": "台中-夜班行政儲備幹部 薪40,000~55,000元 月休8天",
+        "gold_l2": "operations",
+        "pred_l2": "customer_support",
+        "conf": 0.879
+      },
+      {
+        "golden_id": "GOLD-0177",
+        "ambiguity": "HYBRID",
+        "title": "電商小幫手",
+        "gold_l2": "operations",
+        "pred_l2": "customer_support",
+        "conf": 0.576
+      },
+      {
+        "golden_id": "GOLD-0195",
+        "ambiguity": "HYBRID",
+        "title": "【日商】資深行銷顧問(Account executive)|提案策略 × 新規開發 × 日語溝通|每周1日遠端",
+        "gold_l2": "civil_construction_engineer",
+        "pred_l2": "sales",
+        "conf": 0.379
+      },
+      {
+        "golden_id": "GOLD-0199",
+        "ambiguity": "HYBRID",
+        "title": "執行長特助",
+        "gold_l2": "operations",
+        "pred_l2": "administrative_assistant",
+        "conf": 0.328
+      },
+      {
+        "golden_id": "GOLD-0201",
+        "ambiguity": "HYBRID",
+        "title": "【客服工程部】監造助理工程師(新竹)",
+        "gold_l2": "civil_construction_engineer",
+        "pred_l2": "mep_electrical_technician",
+        "conf": 0.816
+      },
+      {
+        "golden_id": "GOLD-0205",
+        "ambiguity": "HYBRID",
+        "title": "Solution Advisor Manager (AI Expertise)",
+        "gold_l2": "sales",
+        "pred_l2": "implementation_consultant",
+        "conf": 0.88
+      },
+      {
+        "golden_id": "GOLD-0210",
+        "ambiguity": "HYBRID",
+        "title": "營運管理師",
+        "gold_l2": "operations",
+        "pred_l2": "logistics_specialist",
+        "conf": 0.534
+      },
+      {
+        "golden_id": "GOLD-0216",
+        "ambiguity": "HYBRID",
+        "title": "Regional Service Manager - Liquid Cooling",
+        "gold_l2": "operations",
+        "pred_l2": "equipment_engineer",
+        "conf": 0.216
+      },
+      {
+        "golden_id": "GOLD-0217",
+        "ambiguity": "HYBRID",
+        "title": "國際電商行銷助理",
+        "gold_l2": "operations",
+        "pred_l2": "marketing",
+        "conf": 0.919
+      },
+      {
+        "golden_id": "GOLD-0244",
+        "ambiguity": "HYBRID",
+        "title": "Partner Support & Drone Demonstrations Coordinator - Taiwan (M/F)",
+        "gold_l2": "sales",
+        "pred_l2": "project_manager",
+        "conf": 0.184
+      },
+      {
+        "golden_id": "GOLD-0245",
+        "ambiguity": "HYBRID",
+        "title": "動物健康產品專業顧問",
+        "gold_l2": "marketing",
+        "pred_l2": "pet_groomer_vet",
+        "conf": 0.844
+      },
+      {
+        "golden_id": "GOLD-0256",
+        "ambiguity": "HYBRID",
+        "title": "HRDGA-EXIM Coordinator",
+        "gold_l2": "logistics_specialist",
+        "pred_l2": "hr",
+        "conf": 0.819
+      },
+      {
+        "golden_id": "GOLD-0259",
+        "ambiguity": "HYBRID",
+        "title": "Software Engineer",
+        "gold_l2": "software_engineer",
+        "pred_l2": "fullstack_engineer",
+        "conf": 0.439
+      },
+      {
+        "golden_id": "GOLD-0261",
+        "ambiguity": "CLEAR",
+        "title": "離婚證人(雲林褒忠)",
+        "gold_l2": "sales",
+        "pred_l2": "legal",
+        "conf": 0.377
+      },
+      {
+        "golden_id": "GOLD-0262",
+        "ambiguity": "CLEAR",
+        "title": "Nhân viên bán hàng",
+        "gold_l2": "sales",
+        "pred_l2": "retail_associate",
+        "conf": 0.621
+      },
+      {
+        "golden_id": "GOLD-0264",
+        "ambiguity": "CLEAR",
+        "title": "拉亞漢堡杭南門市儲備幹部(此為現場徵才活動職缺)",
+        "gold_l2": "food_service_worker",
+        "pred_l2": "store_manager",
+        "conf": 0.557
+      },
+      {
+        "golden_id": "GOLD-0266",
+        "ambiguity": "CLEAR",
+        "title": "Senior Software Engineer, Platform Portability",
+        "gold_l2": "embedded_engineer",
+        "pred_l2": "software_engineer",
+        "conf": 0.474
+      },
+      {
+        "golden_id": "GOLD-0268",
+        "ambiguity": "HYBRID",
+        "title": "醫材業務專員-北區(桃竹區)",
+        "gold_l2": "customer_success",
+        "pred_l2": "sales",
+        "conf": 0.605
+      },
+      {
+        "golden_id": "GOLD-0279",
+        "ambiguity": "HYBRID",
+        "title": "業務部_業務助理",
+        "gold_l2": "administrative_assistant",
+        "pred_l2": "sales",
+        "conf": 0.146
+      },
+      {
+        "golden_id": "GOLD-0287",
+        "ambiguity": "HYBRID",
+        "title": "繪圖工程師",
+        "gold_l2": "civil_construction_engineer",
+        "pred_l2": "mep_electrical_technician",
+        "conf": 0.693
+      },
+      {
+        "golden_id": "GOLD-0291",
+        "ambiguity": "HYBRID",
+        "title": "西工師父",
+        "gold_l2": "production_operator",
+        "pred_l2": "mep_electrical_technician",
+        "conf": 0.392
+      },
+      {
+        "golden_id": "GOLD-0296",
+        "ambiguity": "CLEAR",
+        "title": "行銷專員",
+        "gold_l2": "project_manager",
+        "pred_l2": "marketing",
+        "conf": 0.832
+      },
+      {
+        "golden_id": "GOLD-0300",
+        "ambiguity": "CLEAR",
+        "title": "Nhân viên bán hàng OTC/GT (khẩu trang Perfetta)",
+        "gold_l2": "sales",
+        "pred_l2": "retail_associate",
+        "conf": 0.493
+      }
+    ]
+  },
+  "golden_clean298_dev_f1": {
+    "thresholds": {
+      "thr_ascii": 0.0,
+      "thr_cjk": 0.25
+    },
+    "roles": {
+      "l1_acc": 0.9031,
+      "l2_acc": 0.8443,
+      "l2_macro_f1": 0.7816,
+      "clear_l2_acc": 0.9451,
+      "hybrid_l2_acc": 0.6699,
+      "conf70_cov": 0.5882,
+      "conf70_acc": 0.9235,
+      "oot_rejection_recall": 0.3333,
+      "in_tax_retention": 0.8616,
+      "accepted_l2_acc": 0.8394,
+      "oot_auroc_p_oot": 0.6524,
+      "oot_auroc_energy": 0.8439
+    },
+    "skills": {
+      "overall_strict": {
+        "p": 0.5884,
+        "r": 0.6957,
+        "f1": 0.6376
+      },
+      "overall_relaxed": {
+        "p": 0.6296,
+        "r": 0.7489,
+        "f1": 0.6841
+      },
+      "ascii_strict": {
+        "p": 0.6709,
+        "r": 0.6421,
+        "f1": 0.6562
+      },
+      "cjk_strict": {
+        "p": 0.5364,
+        "r": 0.7449,
+        "f1": 0.6237
+      },
+      "ultra_long_strict": {
+        "p": 0.636,
+        "r": 0.6298,
+        "f1": 0.6329
+      },
+      "negated_leaked": 1,
+      "negated_total": 11,
+      "hallucinations": 0,
+      "by_category": {
+        "hardware": {
+          "support": 163,
+          "recall": 0.5706,
+          "relaxed_recall": 0.6012,
+          "missed": 70
+        },
+        "healthcare_clinical": {
+          "support": 67,
+          "recall": 0.6119,
+          "relaxed_recall": 0.6866,
+          "missed": 26
+        },
+        "security": {
+          "support": 13,
+          "recall": 0.6154,
+          "relaxed_recall": 0.6923,
+          "missed": 5
+        },
+        "soft_skill": {
+          "support": 219,
+          "recall": 0.6347,
+          "relaxed_recall": 0.6804,
+          "missed": 80
+        },
+        "finance_legal": {
+          "support": 262,
+          "recall": 0.6641,
+          "relaxed_recall": 0.7405,
+          "missed": 88
+        },
+        "business": {
+          "support": 623,
+          "recall": 0.6758,
+          "relaxed_recall": 0.7271,
+          "missed": 202
+        },
+        "data": {
+          "support": 53,
+          "recall": 0.6792,
+          "relaxed_recall": 0.7358,
+          "missed": 17
+        },
+        "construction_mep": {
+          "support": 100,
+          "recall": 0.7,
+          "relaxed_recall": 0.76,
+          "missed": 30
+        },
+        "framework": {
+          "support": 17,
+          "recall": 0.7059,
+          "relaxed_recall": 0.8235,
+          "missed": 5
+        },
+        "other": {
+          "support": 296,
+          "recall": 0.723,
+          "relaxed_recall": 0.7872,
+          "missed": 82
+        },
+        "design": {
+          "support": 87,
+          "recall": 0.7241,
+          "relaxed_recall": 0.7701,
+          "missed": 24
+        },
+        "devops": {
+          "support": 43,
+          "recall": 0.7442,
+          "relaxed_recall": 0.7674,
+          "missed": 11
+        },
+        "office": {
+          "support": 168,
+          "recall": 0.8214,
+          "relaxed_recall": 0.8512,
+          "missed": 30
+        },
+        "natural_language": {
+          "support": 72,
+          "recall": 0.8889,
+          "relaxed_recall": 0.9722,
+          "missed": 8
+        },
+        "database": {
+          "support": 18,
+          "recall": 0.8889,
+          "relaxed_recall": 0.8889,
+          "missed": 2
+        },
+        "cloud": {
+          "support": 21,
+          "recall": 0.9524,
+          "relaxed_recall": 0.9524,
+          "missed": 1
+        },
+        "programming_language": {
+          "support": 16,
+          "recall": 1.0,
+          "relaxed_recall": 1.0,
+          "missed": 0
+        }
+      }
+    }
+  },
+  "silver_test_check": {
+    "role_l1_acc": 0.9172,
+    "role_l2_acc": 0.8743,
+    "role_macro_f1": 0.8621,
+    "new18_l2_acc": 0.9363,
+    "oot_rejection_recall": 0.5488,
+    "in_tax_retention": 0.9566,
+    "skill_f1_m045": 0.4272,
+    "skill_r_m045": 0.5658,
+    "skill_cjk_r_m045": 0.4555,
+    "negated_leak_rate": 0.00149
+  },
+  "m3_gates": {
+    "role_cond_gate_tanh": null,
+    "span_ctx_gate_tanh": null
+  },
+  "skipped_inf_steps": 3,
+  "config_flags": {
+    "init_from_scratch": false,
+    "backbone": "intfloat/multilingual-e5-base",
+    "grad_checkpointing": true,
+    "max_mb_windows": 6,
+    "no_pcgrad": true,
+    "use_ema": true,
+    "ema_decay": 0.997,
+    "multi_sample_dropout": true,
+    "ai_focal_gamma": 1.5,
+    "tier1_loss_scale": 0.7,
+    "enable_cross_cond": false,
+    "ind_logit_tau": 0.4,
+    "ind_sample_alpha": 0.25,
+    "hybrid_pos_weight": 1.8,
+    "neg_skill_boost": 1.0,
+    "enc_lr": 7e-06,
+    "base_lr": 3.5e-05,
+    "t1_lr": 7.5e-05,
+    "init_scale": 8192.0,
+    "use_company_meta": true,
+    "co_drop_p": 0.4,
+    "ind_raw_drop_p": 0.45,
+    "both_meta_drop_p": 0.2,
+    "enable_quality_flag": true,
+    "qf_loss_scale": 0.25,
+    "v97_pipeline": true,
+    "llrd": 0.91,
+    "batch_human": 18,
+    "max_oversample_ratio": 5.0,
+    "mask_sparse_packv2_skills": true,
+    "detach_qf_backbone": true,
+    "resume_full_ckpt": "xdata_v95_m12_v98_e5base_95k_wave3.pt",
+    "v96_tier1_align_weight": 2.0,
+    "n_train_rows": 100538,
+    "role_dim": 512,
+    "non_encoder_params_m": 11.304
+  },
+  "pcgrad_cos_mean": {
+    "cos_sr": 0.0,
+    "cos_st": 0.0,
+    "cos_rt": 0.0
+  },
+  "elapsed_sec": 11973.2
+}

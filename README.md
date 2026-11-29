@@ -18,13 +18,15 @@ Training, statistical calibration, Zero-Gemini Active Continuous Learning (ACL),
 
 | Capability | Evaluation Scope & Setup | Verified Result |
 |---|---|---|
-| **Primary Job Role (`L2` / `CLEAR`)** | `Tier1_Test (1,633)` / `Golden (300)` (95K Multi-Source Gap Closure, 768d) | **`0.8747`** (`MF1 0.8027`, `L1 0.9218`) / **`0.8454`** (`CLEAR 0.9402`, `HYB 0.6796`) |
+| **Primary Job Role (`L2` / `CLEAR`)** | `Tier1_Test (1,633)` / `Golden (300)` (`105K Wave 4`, 81-cls / `95K`, 768d) | **`0.8834`** (`MF1 0.8143`, `L1 0.9280`) / **`0.8419`–`0.8454`** (`CLEAR 0.9402`) |
+| **V5 93-Class Taxonomy Expansion** | `v5_new12_test (648)` / V4-masked `Tier1_Test (400)` (`145K Wave 5`, Exp 14) | New-12 **`87.77%`** MF1 (`81.05%` Acc), OOT Rec **`95.00%`**, AUROC **`0.9697`**; V4-masked **`0.8725`** |
 | **Production INT8 ONNX Bundle** | `Tier1_Test (1,633)` / `Golden (300)` (75K Neural AL, 768d Mixed INT8) | **`0.8728`** (`6` wins vs `0` for `title_rule` on 7 conflicts) / **`0.8247`** (`CLEAR 0.9348`) |
 | **Split Conformal Singleton (`local_accept`)** | `Tier1_Test (1,633)`, `α = 0.08` (75K / 95K ACL calibration) | **`76.6%`–`77.46%`** coverage at **`94.52%`–`94.96%`** accuracy |
 | **Hierarchical L1 Hedging (`local_accept_l1_only`)** | `Tier1_Test`, `2 ≤ \|C_α(x)\| ≤ 3` sharing same L1 | **`98.0%`–`98.58%`** L1 accuracy (`152` / `143` hedged rows) |
 | **Hybrid OSR (Open-Set OOT Detection)** | `dev` / `Tier1_Test` / `Golden (300)` (75K INT8 ACL) | AUROC **`0.9987`** / **`0.9591`** (`Rec@95%Ret 85.7%`) / **`0.9145`** (`Rec@95%Ret 66.7%`, 3.0x vs native) |
 | **7D KG Skill-PMI OSR Calibration** | `Wave 4 (9,940)` 5-fold GroupKFold | In-Tax FPR at `@98%` OOT recall **`27.37% → 23.04%`** (`-4.33 pp`) |
-| **Verbatim Skill Span Extraction** | `Golden (300)` body skills (95K / 75K INT8 vs lexicon) | **`64.47%`** (`68.97%` Relaxed) / **`63.89%`** INT8 vs `19.53%` lexicon; **`0%`** hallucination |
+| **Verbatim Skill Span Extraction** | `Golden (300)` body skills (`145K V5` / `95K` / `75K` vs lexicon) | **`64.58%`** (`69.32%` Relaxed) / **`64.47%`** / `63.89%` INT8 vs `19.53%` lexicon; **`0%`** hallucination |
+| **Full-Corpus 837K Production Re-Tagging** | `837,573` DB JDs (`811,572` unique scopes, V9.9 → V10.0 93-cls) | OOT cut **`8.46% → 5.60%`** (`-23,918` OOT, `-33.8%` rel); 12 new V5 roles capture **`32,968`** JDs (**`97.10%`** Skill cov) |
 | **Tier-1 Attributes (`Industry` / `Sen` / `Mgr` / `AI`)** | `Tier1_Test (1,633)` (768d Backbone & 95K Gap Closure) | Ind **`0.6969 / 0.6724 MF1`**, Sen **`0.7297`**, Mgr **`0.7205`**, AI Cal **`0.8021`** |
 | **QualityFlag Anomaly Detection** | `20` real unseen + `1,633` clean (`384d` / `75K 768d`) | Real AUROC **`0.9617`** (`R@FPR1% 75.0%`) / **`0.9528`** (`R@FPR2% 75.0%`); Synth **`0.9684`** |
 | **Per-Channel Mixed INT8 Quantization** | `384d` (`137.8 MB`) / `768d` (`602.7` & `602.46 MB`) | **`-78.0%`** max L2 logit drift (`3.973 → 0.873`); `1.245x` CPU speedup (`0.855` vs `0.850` FP32) |
@@ -38,7 +40,7 @@ Training, statistical calibration, Zero-Gemini Active Continuous Learning (ACL),
 - [2. End-to-End Architecture, Tensor Shapes & Mathematical Theory](#2-end-to-end-architecture-tensor-shapes--mathematical-theory)
 - [3. Zero-Gemini ACL Calibration, Hybrid OSR & Active Learning Flywheel](#3-zero-gemini-acl-calibration-hybrid-osr--active-learning-flywheel)
 - [4. Empirical Benchmarks & Ablation Studies](#4-empirical-benchmarks--ablation-studies)
-- [5. Data Curation Evolution (107.8K Clean Splits), Zero-Leakage & Role Taxonomy](#5-data-curation-evolution-1078k-clean-splits-zero-leakage--role-taxonomy)
+- [5. Data Curation Evolution (149.1K Clean Splits), Zero-Leakage & V4→V5 Taxonomy](#5-data-curation-evolution-1491k-clean-splits-zero-leakage--v4v5-taxonomy)
 - [6. Repository Layout, ONNX I/O Contract, CLI Commands, CI & References](#6-repository-layout-onnx-io-contract-cli-commands-ci--references)
 
 ---
@@ -355,17 +357,19 @@ Adding **7D KG Skill-PMI** in `build_v97_acl_calibration.py` (`5`-fold company-g
 | **+ Native `768d` Warmup (`25K`, 450+4.5k)** | 289.35M (6.17M) | 0.6889 / 0.6578 | **0.7470 (0.260)** | **0.7225** (0.6094) | 0.7490 (`0.0455`) | 0.6006 (0.8282) | 0.8555 | 0.8247 (0.9076 / 0.6796) | 0.6046 (0.6741) |
 | **+ 75K Neural AL v1 *(Sparse Label Noise)*** | 289.35M (6.17M) | 0.6160 / 0.5717 | 0.6801 (0.392) | 0.6878 (0.5443) | 0.7487 (`0.0818`) | 0.4681 (0.6832) | 0.7419 | 0.6838 (0.7935 / 0.4951) | 0.4266 (0.5325) |
 | **+ 75K Neural AL Clean Labels (`500+9k`)** | 289.35M (6.17M) | 0.6724 / 0.6362 | 0.7152 (0.308) | 0.7205 (**0.6336**) | 0.7621 (`0.1000`) | 0.6285 (0.8536) | 0.8728 | 0.8247 (0.9348 / 0.6311) | 0.6375 (`0.6835`) |
-| **+ 95K Multi-Source Gap Closure (`0+5.5k`)** | 289.35M (6.17M) | 0.6797 / 0.6508 | 0.7289 (0.305) | 0.6962 (0.6000) | **0.8021** (`0.0727`) | **0.6291 (0.8617)** | **0.8747** | **0.8454 (0.9402 / 0.6796)** | **0.6447 (0.6897)** |
+| **+ 95K Multi-Source Gap Closure (`0+5.5k`)** | 289.35M (6.17M) | 0.6797 / 0.6508 | 0.7289 (0.305) | 0.6962 (0.6000) | **0.8021** (`0.0727`) | **0.6291 (0.8617)** | 0.8747 | **0.8454 (0.9402 / 0.6796)** | 0.6447 (0.6897) |
+| **+ 105K Wave 4 ACL Hard-Cases (`0+4k`, 81-cls)** | 289.35M (6.17M) | 0.6791 / 0.6481 | 0.7213 (0.298) | 0.6777 (0.5954) | 0.7736 (`0.0727`) | 0.6196 (0.8425) | **0.8834** | 0.8419 (0.9402 / 0.6699) | 0.6373 (0.6840) |
+| **+ 145K Wave 5 V5 93-Class Warm-Start (`400+5k`)** | 289.35M (6.17M) | 0.6712 / 0.6413 | 0.7027 (0.294) | 0.6538 (0.5683) | 0.7780 (`0.0727`) | 0.6138 (0.8204) | `0.8443*` (`0.8725` V4-m) | `0.7904*` (0.9130 / 0.5825) | **0.6458 (0.6932)** |
 
-*(Note: The 75K INT8 ONNX bundle achieves `63.89%` Strict / `68.39%` Relaxed body skill F1 on Golden 300; the 95K model reaches `0.9218` Role L1, `0.8027` L2 Macro-F1, and conditional secondary role Top-1 `0.6651` / Top-3 `0.8637` on `Tier1_Test`.)*
+*(Notes: The 75K INT8 ONNX bundle achieves `63.89%` Strict / `68.39%` Relaxed body skill F1 on Golden 300. `Exp 13` (`105K Wave 4`, [`report`](benchmark_study/results/v95_tier1/exp13_v99_e5base_105k_wave4/m13_v99_e5base_105k_wave4_report.json)) sets a new high on frozen V4 `Tier1_Test` Role L2 (`0.8834`, L1 `0.9280`, Macro-F1 `0.8143`). `*` In `Exp 14` (`145K Wave 5 V5`, [`report`](benchmark_study/results/v95_tier1/exp14_v100_e5base_145k_wave5_v5/m14_v100_e5base_145k_wave5_v5_report.json)), `tier1_test_1633` and `Golden 300` carry frozen V4 81-class labels; `5.25%` of sampled `tier1_test` rows legitimately migrate to the 12 finer V5 classes (e.g., `dental_clinic_assistant`, `skilled_trades_technician`, `sales_assistant_trade`, `real_estate_land_developer`, `general_affairs_secretary`), while V4-masked `Tier1_Test (N=400)` L2 accuracy holds at `0.8725`, Golden `in_tax_retention` jumps `86.25% → 93.81%`, and `oot_auroc_p_oot` surges `0.6544 → 0.7931`.)*
 
 #### Dual-Field Meta 3-Mode Inference Ablation (`Tier1_Test = 1,633`, Acc / MF1)
 
-| Inference Mode | `384d` + Meta | `384d` + QF (25K) | `768d` Scratch (25K) | `768d` Native (25K) | `768d` Clean 75K | `768d` Clean 95K |
-|---|---:|---:|---:|---:|---:|---:|
-| **Full Mode** (`Company + Raw Ind + Text`) | 0.6681 / 0.6282 | 0.6754 / 0.6408 | **0.6969 / 0.6724** | 0.6889 / 0.6578 | 0.6724 / 0.6362 | 0.6797 / 0.6508 |
-| **Company-Only** (masked `industry_raw`) | 0.6565 / 0.6201 | 0.6620 / 0.6289 | **0.6908 / 0.6619** | 0.6834 / 0.6524 | 0.6852 / 0.6478 | **0.6950 / 0.6620** |
-| **Text-Only Fallback** (both meta masked) | 0.5879 / 0.5327 | 0.5836 / 0.5352 | **0.6136 / 0.5676** | 0.5977 / 0.5677 | 0.6258 / 0.5803 | **0.6289 / 0.5862** |
+| Inference Mode | `384d` + Meta | `384d` + QF (25K) | `768d` Scratch (25K) | `768d` Native (25K) | `768d` Clean 75K | `768d` Clean 95K | `768d` 105K W4 | `768d` 145K V5 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **Full Mode** (`Company + Raw Ind + Text`) | 0.6681 / 0.6282 | 0.6754 / 0.6408 | **0.6969 / 0.6724** | 0.6889 / 0.6578 | 0.6724 / 0.6362 | 0.6797 / 0.6508 | 0.6791 / 0.6481 | 0.6712 / 0.6413 |
+| **Company-Only** (masked `industry_raw`) | 0.6565 / 0.6201 | 0.6620 / 0.6289 | 0.6908 / 0.6619 | 0.6834 / 0.6524 | 0.6852 / 0.6478 | **0.6950 / 0.6620** | 0.6938 / 0.6600 | 0.6883 / 0.6541 |
+| **Text-Only Fallback** (both meta masked) | 0.5879 / 0.5327 | 0.5836 / 0.5352 | 0.6136 / 0.5676 | 0.5977 / 0.5677 | 0.6258 / 0.5803 | **0.6289 / 0.5862** | **0.6295** / 0.5837 | **0.6295** / 0.5852 |
 
 #### `QualityFlagHead` Anomaly Detection (`1,633` Clean vs `20` Real Unseen + `200` Synthetic)
 
@@ -375,6 +379,8 @@ Adding **7D KG Skill-PMI** in `build_v97_acl_calibration.py` (`5`-fold company-g
 | **`768d` Scratch (25K)** | 0.9496 | 0.4413 | 0.5500 | 0.5500 | 0.1739 / — | **0.9684** |
 | **`768d` Clean 75K Neural AL** | 0.9528 | 0.5381 | 0.6500 | **0.7500** | 0.5000 / 0.4375 | — |
 | **`768d` Clean 95K Gap Closure** | 0.9376 | 0.5572 | 0.6500 | **0.7500** | 0.4444 / 0.4906 | — |
+| **`768d` 105K Wave 4 ACL (Exp 13)** | 0.9321 | 0.5039 | 0.6000 | 0.7000 | 0.3846 / 0.4127 | 0.9583 |
+| **`768d` 145K Wave 5 V5 (Exp 14)** | 0.9351 | 0.4789 | 0.4500 | 0.5500 | 0.3846 / 0.3571 | 0.9400 |
 
 #### Zero-Gemini ACL & INT8 Production Calibration (75K Production Bundle & [`95K INT8 Reports`](benchmark_study/results/v95_tier1/exp12_v98_e5base_95k_wave3/acl_calibration_int8_summary.json))
 
@@ -389,9 +395,46 @@ Adding **7D KG Skill-PMI** in `build_v97_acl_calibration.py` (`5`-fold company-g
   - Multi-View & HITL ROI: Full multi-view agreement covers `66.56%` at `93.01%` acc (`Tier1_Test`); `5% / 10% / 15% / 20%` HITL margin audit lifts effective L2 from `87.47%` to **`90.20% / 92.49% / 94.42% / 95.60%`** on `Tier1_Test` and from `84.54%` to **`87.29% / 89.00% / 91.75% / 93.81%`** on `Golden 300`.
   - `10,000`-row Hard-Case ACL Audit: On `9,940` clean hard cases, reaches `79.43%` Role L2, `91.76%` Conformal set coverage, **`99.52%` Hybrid OSR recall** (vs `65.71%` native `p_oot ≥ 0.5`), `83.02%` AI Macro-F1, and `0.9308` QF AUROC.
 
+### 4.6 V5 93-Class Expansion (Exp 14) & 837K Full-Corpus Production Audit
+
+Following the **V9.9 (Exp 13)** full-corpus scan of `837,573` production job postings (`70,850` OOT jobs = `8.46%`), **V10.0 (`Exp 14`)** curates Wave 5 (`54,464` human-verified clean rows), expands `job-role-v4` (`81` L2) to **`job-role-v5` (`16` L1 / `93` L2)** via an index-aligned `81 → 93` warm-start (`z_doc` centroid initialization for the `12` new classes + `400` warmup + `5,000` joint steps), and re-tags all `811,572` deduplicated job scopes (`837,573` DB jobs) ([`Exp 14 Report`](benchmark_study/results/v95_tier1/exp14_v100_e5base_145k_wave5_v5/m14_v100_e5base_145k_wave5_v5_report.json), [`837K Corpus Audit JSON`](benchmark_study/results/v95_tier1/exp14_v100_e5base_145k_wave5_v5/v100_full_corpus_tagging_audit.json)).
+
+![V5 93-Class Holdout & 837K Full-Corpus Audit](docs/figures/fig8_v100_v5_expansion_and_corpus_audit.png)
+
+* **Figure 8 ([`fig8_v100_v5_expansion_and_corpus_audit.png`](docs/figures/fig8_v100_v5_expansion_and_corpus_audit.png))**: **(a)** Company-disjoint blind holdout F1 (`v5_new12_test`, `n=648`) across the `12` new V5 roles (`87.77%` Macro-F1, `95.00%` OOT recall, `0.9697` OOT AUROC); **(b)** Full-corpus `837,573`-job OOT rate reduction from V9.9 (`8.46%`) to V10.0 (`5.60%`, `-33.8%` relative).
+
+#### 12 New V5 Role Classes: Blind Holdout (`v5_new12_test`) & 837K Production Capture
+
+| New V5 Role Class (`role_id`) | Test `n` | Precision | Recall | **Holdout F1** | **837K Corpus Jobs** | % of Corpus | Rescued from V9.9 OOT |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `optometrist` | 30 | 1.0000 | 0.9667 | **0.9831** | 1,152 | 0.138% | 869 |
+| `rehab_therapist` | 40 | 0.9524 | 1.0000 | **0.9756** | 1,628 | 0.194% | 1,615 |
+| `insurance_underwriting_claims` | 13 | 1.0000 | 0.8462 | **0.9167** | 2,222 | 0.265% | 851 |
+| `aesthetic_fitness_consultant` | 35 | 0.9677 | 0.8571 | **0.9091** | 1,668 | 0.199% | 769 |
+| `dental_clinic_assistant` | 40 | 0.8444 | 0.9500 | **0.8941** | 4,769 | 0.569% | 3,503 |
+| `skilled_trades_technician` | 40 | 0.9429 | 0.8250 | **0.8800** | 777 | 0.093% | 674 |
+| `real_estate_land_developer` | 40 | 1.0000 | 0.7750 | **0.8732** | 4,634 | 0.553% | 1,006 |
+| `sales_assistant_trade` | 40 | 0.9412 | 0.8000 | **0.8649** | 4,239 | 0.506% | 3,969 |
+| `allied_health_specialist` | 40 | 1.0000 | 0.7250 | **0.8406** | 447 | 0.053% | 433 |
+| `part_time_general_intern` | 40 | 0.9375 | 0.7500 | **0.8333** | 3,903 | 0.466% | 2,137 |
+| `electrical_control_rd_engineer` | 40 | 1.0000 | 0.7000 | **0.8235** | 1,904 | 0.227% | 646 |
+| `general_affairs_secretary` | 40 | 0.9600 | 0.6000 | **0.7385** | **5,625** | **0.672%** | 3,340 |
+| **Total / New-12 Aggregate (`n=438` + `150` V4 ctrl + `60` OOT)** | **648** | — | — | **MF1 `0.8777`** | **32,968** | **3.936%** | **19,812** |
+
+#### Five-Platform Full-Corpus Quality Audit (`837,573` DB Jobs, `811,572` Unique Scopes)
+
+| Platform (`source`) | DB Jobs | Raw Skill Cov | **V10.0 Skill Cov** | **V10.0 Seniority Cov** | V9.9 OOT Rate | **V10.0 OOT Rate** | Title-Body Mismatch | Non-JD / Malformed |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `104` | 720,913 | 33.96% | **96.93%** | 76.61% | 8.98% | **5.60%** | 0.05% | 0.73% |
+| `cake` | 88,302 | 65.77% | **99.30%** | 87.00% | 5.34% | 5.77% | 0.03% | 0.35% |
+| `linkedin` | 19,618 | 0.00% | **99.38%** | **88.82%** | 4.29% | 5.85% | 0.05% | 1.37% |
+| `taiwanjobs` | 6,126 | 0.00% | 82.47% | 85.18% | 5.50% | **2.97%** | 0.08% | 1.00% |
+| `yourator` | 2,614 | 27.16% | **86.19%** | 76.01% | 7.46% | **6.04%** | 0.42% | 11.67% |
+| **All Production DB** | **837,573** | — | **97.10%** | **78.06%** | **8.46%** (`70,850`) | **5.60%** (`46,932`) | **0.05%** (`435`) | **0.75%** (`6,240`) |
+
 ---
 
-## 5. Data Curation Evolution (107.8K Clean Splits), Zero-Leakage & Role Taxonomy
+## 5. Data Curation Evolution (149.1K Clean Splits), Zero-Leakage & V4→V5 Taxonomy
 
 ![Cumulative Clean Human Data Curation & Golden 300 Impact](docs/figures/fig7_data_curation_evolution.png)
 
@@ -404,7 +447,7 @@ Adding **7D KG Skill-PMI** in `build_v97_acl_calibration.py` (`5`-fold company-g
 4. **Per-Company Diversity Cap (`≤ 2`–`3` rows/wave)** + **Metadata Leakage Masking**: Prevents template memorization and masks cheating `taiwanjobs` industry strings (`89` rows).
 5. **Surgical Head Loss Masking & Density QC**: Masks unannotated or drifted heads (`1,398` `sen` and `280` `mgr` in early Tier-1 supplement; `skill_pos_supervise=False` on sparse skill subsets while keeping `negated` spans) and blocks incoming waves with `< 4.5` skills/JD.
 
-### 5.2 Dataset Evolution (`Silver Bootstrap` → `107.8K Clean Corpus`)
+### 5.2 Dataset Evolution (`Silver Bootstrap` → `149.1K Clean V5 Corpus`)
 
 | Data Wave | Diagnostic Motivation | Selection Design | Clean Split Counts |
 |---|---|---|---|
@@ -416,9 +459,10 @@ Adding **7D KG Skill-PMI** in `build_v97_acl_calibration.py` (`5`-fold company-g
 | **50K Neural Active Learning** | Neural AL scaling (`384d` MPS scoring `74,521` candidates, `30,698` cos) | 8 buckets: Weak CJK `12K`, Hybrid `9.8K`, Tail Ind `9K`, Tail L2/OOT `6K`, etc. | **`77,820`** total (`74,917` tr + `152`/`20` flagged) |
 | **20K Multi-Source Gap Closure** | Target EN non-104 ultra-long (`4.2K`), weak domain skills (`11.5K`), QF (`1.2K`), AI Integrator (`2K`) | `10,965` cos (`17,507` 104, `1,456` LinkedIn, `961` Cake) | **`97,820`** total (`94,760` tr + `309`/`20` flagged) |
 | **10K ACL Hard-Case Mining** | Zero-Gemini ACL hard-case mining from `40,072` candidates (`8,181` cos, max `3/co`) | Conformal/MV `3K`, OSR/QF `1.5K`, Mgr/Sen `1.8K`, Ind `1.5K`, AI `987`, Grey Skills `1.2K` | **`107,820`** total (`104,700` tr + `369`/`20` flagged, `0` leak) |
+| **55K Wave 5 (`V5` Expansion)** | `70,850` (`8.46%`) V9.9 OOT audit reveals `12` missing high-frequency TW occupations | `54,464` clean CSVs; `0` company/group overlap; `648` company-disjoint `v5_new12_test` | **`149,126`** unified (`139,425` KG-clean tr + `648` V5 test + `620`/`20` flagged) |
 
 <details>
-<summary>Expand Human Annotation Rules, 16 L1 / 81 L2 Role Taxonomy & 17 Skill Categories</summary>
+<summary>Expand Human Annotation Rules, 16 L1 / 81→93 L2 Role Taxonomy (V4→V5) & 17 Skill Categories</summary>
 
 #### Three Core Annotation Rules
 1. **Body Beats Title**: Assign the primary role based on `> 50%` of core daily responsibilities in `body`.
@@ -442,6 +486,13 @@ Adding **7D KG Skill-PMI** in `build_v97_acl_calibration.py` (`5`-fold company-g
 - `software` (6): `backend_engineer`, `frontend_engineer`, `fullstack_engineer`, `mobile_engineer`, `qa_engineer`, `software_engineer`
 - `supply_chain` (4): `logistics_specialist`, `procurement_specialist`, `supply_chain_planner`, `warehouse_operator`
 - `wellness_personal_service` (3): `beauty_hair_specialist`, `fitness_sports_coach`, `pet_groomer_vet`
+
+#### V5 Expansion Additions (`+12` L2 Roles → `job-role-v5`: `16` L1 / `93` L2 + `unknown` OOT)
+- `commercial_customer` (`+2`): `aesthetic_fitness_consultant`, `sales_assistant_trade`
+- `construction_mep_ehs` (`+2`): `real_estate_land_developer` (normalized under `construction_mep_ehs` to keep 16 L1 families), `skilled_trades_technician`
+- `corporate` (`+3`): `general_affairs_secretary`, `insurance_underwriting_claims`, `part_time_general_intern`
+- `hardware_semiconductor` (`+1`): `electrical_control_rd_engineer`
+- `healthcare` (`+4`): `allied_health_specialist`, `dental_clinic_assistant`, `optometrist`, `rehab_therapist`
 
 #### 17 Skill Categories (`skill_category`) & 4 Assertions (`assertion`)
 - **Categories**: `programming_language`, `framework`, `database`, `cloud`, `devops`, `data`, `security`, `hardware`, `design`, `office`, `natural_language`, `business`, `finance_legal`, `healthcare_clinical`, `construction_mep`, `soft_skill`, `other`.
