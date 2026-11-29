@@ -1059,12 +1059,15 @@ def main() -> None:
     parser.add_argument('--no-quality-flag', action='store_true')
     parser.add_argument('--enable-cross-cond', action='store_true')
     parser.add_argument('--keep-fp32', action='store_true')
+    parser.add_argument('--taxonomy-csv', type=Path, default=V4_TAX_CSV_PATH, help='Taxonomy CSV path (V4 or V5)')
+    parser.add_argument('--taxonomy-json', type=Path, default=V4_TAX_JSON_PATH, help='Taxonomy JSON path (V4 or V5)')
+    parser.add_argument('--lexicon-json', type=Path, default=LEXICON_V8_PATH, help='Approved skill lexicon JSON path')
     parser.add_argument('--dev-splits-jsonl', type=Path, default=None, help='Optional splits JSONL for dev ACL calibration')
     parser.add_argument('--acl-threads', type=int, default=4)
     args = parser.parse_args()
 
     report = json.loads(args.report_json.read_text(encoding='utf-8')) if args.report_json and args.report_json.is_file() else None
-    vocab = load_taxonomy_vocab(V4_TAX_CSV_PATH)
+    vocab = load_taxonomy_vocab(args.taxonomy_csv)
     tok_dir = CKPT_DIR / 'tokenizer'
     if not (tok_dir / 'tokenizer.json').is_file():
         tok = AutoTokenizer.from_pretrained(args.backbone, use_fast=True)
@@ -1093,6 +1096,8 @@ def main() -> None:
         tok_dir,
         args.out_dir,
         vocab=vocab,
+        taxonomy_json_path=args.taxonomy_json,
+        lexicon_path=args.lexicon_json,
         model_name=args.model_name,
         onnx_filename=args.onnx_filename,
         report=report,
