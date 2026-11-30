@@ -1,13 +1,17 @@
 """CI-safe unit tests for calibration, margin math, export manifests, and static checks."""
 import ast
 import pathlib
+import sys
 import unittest
 
 import numpy as np
 
-from role_calibration import fit_role_temperatures
-
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+for _p in (str(ROOT / 'src'), str(ROOT)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+from role_calibration import fit_role_temperatures
 
 
 class TestV8Fixes(unittest.TestCase):
@@ -44,7 +48,7 @@ class TestV8Fixes(unittest.TestCase):
         self.assertGreater(t2, 1.05)
 
     def test_export_scripts_and_hygiene(self):
-        v8_src = (ROOT / 'export_onnx_v8.py').read_text(encoding='utf-8')
+        v8_src = (ROOT / 'legacy/export_onnx_v8.py').read_text(encoding='utf-8')
         tree = ast.parse(v8_src)
         imported = {
             alias.asname or alias.name
@@ -53,11 +57,19 @@ class TestV8Fixes(unittest.TestCase):
             for alias in node.names
         }
         self.assertIn('MAX_SPAN_WIDTH_V7', imported)
-        for name in ('export_onnx.py', 'export_onnx_v6.py', 'export_onnx_v7.py', 'export_onnx_v8.py'):
-            src = (ROOT / name).read_text(encoding='utf-8')
-            self.assertIn("'skill_categories'", src, f'Missing skill_categories in {name}')
-        for py in ROOT.glob('*.py'):
-            self.assertNotIn('/Users/', py.read_text(encoding='utf-8'), f'Hardcoded /Users/ in {py.name}')
+        for rel_name in ('src/export_onnx.py', 'legacy/export_onnx_v6.py', 'legacy/export_onnx_v7.py', 'legacy/export_onnx_v8.py'):
+            src = (ROOT / rel_name).read_text(encoding='utf-8')
+            self.assertIn("'skill_categories'", src, f'Missing skill_categories in {rel_name}')
+        for py in ROOT.rglob('*.py'):
+            if (
+                py.resolve() == pathlib.Path(__file__).resolve()
+                or '.git' in py.parts
+                or '__pycache__' in py.parts
+                or '.venv' in py.parts
+                or 'venv' in py.parts
+            ):
+                continue
+            self.assertNotIn('/Users/', py.read_text(encoding='utf-8'), f'Hardcoded /Users/ in {py}')
 
 
 if __name__ == '__main__':

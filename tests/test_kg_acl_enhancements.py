@@ -1,11 +1,17 @@
 import gzip
 import json
+import sys
 import tempfile
 import unittest
 from collections import Counter
 from pathlib import Path
 
 import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+for _p in (str(ROOT / 'src'), str(ROOT)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 from active_learning.flywheel_sampler import ActiveLearningFlywheel, KgCompanyResolver
 from build_v97_acl_calibration import (

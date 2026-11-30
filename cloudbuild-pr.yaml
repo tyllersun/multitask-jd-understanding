@@ -25,9 +25,10 @@ steps:
           TEST_DIR="models/jd_unified/tests"
           export PYTHONPATH="models/jd_unified/src:models/jd_unified:."
         else
-          COMPILE_TARGETS="."
-          RUFF_TARGETS="."
+          COMPILE_TARGETS="src scripts legacy experiments tools tests"
+          RUFF_TARGETS="src scripts legacy experiments tools tests"
           TEST_DIR="tests"
+          export PYTHONPATH="src:experiments:."
         fi
 
         set +e

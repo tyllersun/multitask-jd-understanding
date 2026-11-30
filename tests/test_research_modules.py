@@ -10,15 +10,17 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+for _p in (str(ROOT / 'src'), str(ROOT / 'legacy'), str(ROOT / 'experiments'), str(ROOT)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 from active_learning.flywheel_sampler import ActiveLearningFlywheel, verify_six_gate_promotion
 
 try:
     from golden_eval.score_golden import compute_role_iaa, validate_annotations
+    from train_v8 import V4_TAX_CSV_PATH
 
-    HAS_GOLDEN_EVAL = True
+    HAS_GOLDEN_EVAL = V4_TAX_CSV_PATH.is_file()
 except ImportError:
     compute_role_iaa = None
     validate_annotations = None

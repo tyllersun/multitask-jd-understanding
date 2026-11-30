@@ -26,10 +26,14 @@ class OnnxContractAndPrCiTests(unittest.TestCase):
         exporter_path = next(
             (
                 p
-                for p in (ROOT / 'models/jd_unified/src/export_onnx_v97.py', ROOT / 'export_onnx_v97.py')
+                for p in (
+                    ROOT / 'models/jd_unified/src/export_onnx_v97.py',
+                    ROOT / 'src/export_onnx_v97.py',
+                    ROOT / 'export_onnx_v97.py',
+                )
                 if p.is_file()
             ),
-            ROOT / 'export_onnx_v97.py',
+            ROOT / 'src/export_onnx_v97.py',
         )
         exporter = exporter_path.read_text(encoding='utf-8')
         canonical_to_export = {
@@ -72,10 +76,14 @@ class OnnxContractAndPrCiTests(unittest.TestCase):
         calib_path = next(
             (
                 p
-                for p in (ROOT / 'models/jd_unified/src/build_v97_acl_calibration.py', ROOT / 'build_v97_acl_calibration.py')
+                for p in (
+                    ROOT / 'models/jd_unified/src/build_v97_acl_calibration.py',
+                    ROOT / 'src/build_v97_acl_calibration.py',
+                    ROOT / 'build_v97_acl_calibration.py',
+                )
                 if p.is_file()
             ),
-            ROOT / 'build_v97_acl_calibration.py',
+            ROOT / 'src/build_v97_acl_calibration.py',
         )
         calib_tree = ast.parse(calib_path.read_text(encoding='utf-8'), filename=str(calib_path))
         oot_max = None
