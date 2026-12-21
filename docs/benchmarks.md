@@ -214,3 +214,35 @@ Following the **V9.9 (Exp 13)** full-corpus scan of `837,573` production job pos
 | `taiwanjobs` | 6,126 | 0.00% | 82.47% | 85.18% | 5.50% | **2.97%** | 0.08% | 1.00% |
 | `yourator` | 2,614 | 27.16% | **86.19%** | 76.01% | 7.46% | **6.04%** | 0.42% | 11.67% |
 | **All Production DB** | **837,573** | — | **97.10%** | **78.06%** | **8.46%** (`70,850`) | **5.60%** (`46,932`) | **0.05%** (`435`) | **0.75%** (`6,240`) |
+
+### 4.7 V11 Fast Pareto Compression (Exp 15, Arm 3 v9), ACL Calibration & 53.8K Backfill Audit
+
+To accelerate daily zero-Gemini Cloud Run inference, **V11.0 (`Exp 15`, Arm 3 v9)** distills the 12-layer V10.0 teacher into a `6L + FFN-2048 + OutlierClippedQAT + 50K Pruned Vocab` split INT8 ONNX bundle with a frozen-backbone `HybridSpanRefinerV11` and dedicated `span_zone_head` ([`ONNX Audit JSON`](../experiments/benchmark_study/results/v11_fast/exp15_v11_arm3_v9/exp15_v11_arm3_v9_onnx_audit.json), [`ACL Summary JSON`](../experiments/benchmark_study/results/v11_fast/exp15_v11_arm3_v9/v110_acl_calibration_summary.json), [`53.8K Backfill Audit JSON`](../experiments/benchmark_study/results/v11_fast/exp15_v11_arm3_v9/v11_v9_pending_53k_backfill_audit.json)).
+
+#### V10.0 vs V11.0 (Arm 3 v9) Production Bundle Comparison
+
+| Metric | V10.0 (`12L` INT8) | **V11.0 (`6L` Arm 3 v9 INT8)** | Note |
+|---|---:|---:|---|
+| **Total Bundle Size** | `~627 MB` | **`135.19 MB`** (`125.65 MB` ONNX) | **`4.6×` smaller** (`tokenizer.json`: `17.1 → 1.96 MB`) |
+| **CPU Latency (2T, `mix_20` / `long_10`)** | `~240–254 ms` / `~810+ ms` | **`68.26 ms` / `230.35 ms`** | **`3.52×–3.73×` faster** (zero dup encoder) |
+| **Held-Out `dev` L2 Accuracy (`n=1,086`)** | — | **`0.8232`** | Split INT8 ONNX w/ raw meta encoder |
+| **Hybrid OSR `dev` AUROC (`oof_cv`, 5-fold)** | `0.7584` (`n_oot=12`) | **`0.9467`** (`n_oot=92`) | Collapsed OOT protos reduced **`6 → 3`** (`[4, 17, 18]`) |
+| **Stage-2 Span Parity (`max_abs_diff`)** | — | `cat=4.3e-06`, `assert=1.8e-06` | Verified NumPy vs PyTorch |
+| **`Tier1_Test (1,633)` Role L1 / L2 / MF1** | `— / 0.8443* / —` | **`0.9082 / 0.8356 / 0.7031`** | Bit-exact zero regression vs Arm 3 v5 |
+| **`Tier1_Test (1,633)` Skill Strict / Relaxed (`+0.50`)** | — | **`0.5947 / 0.6810`** (`neg_leak=6`) | Dual `(+0.25/+0.50)`: `0.5924 / 0.6797` |
+| **`Golden (300)` Role L1 / L2 / Skill (`+0.25/+0.50`)** | `— / 0.7904* / 0.6458` | **`0.8866 / 0.7904 / 0.5860 (0.6677 Rel)`** | **`neg_leak = 0`** on Golden 300 |
+| **`QualityFlag` Real AUROC (`1,633` vs `20`)** | `0.9351` | **`0.9661`** (`R@FPR2% = 0.65`) | Improved separation |
+| **`v5_new12_test (648)` L1 / L2 / OOT Rec** | `— / 0.8105 / 0.9500` | **`0.8724 / 0.7432 / 0.9000`** | `Ind MF1 0.8329`, `Sen Acc 0.7731`, `Mgr MF1 0.7912` |
+
+#### V11.0 53,866-Job Production Backfill Quality Audit (`52,277` Unique Scopes, T4 FP16 in `600.5s`, `87.1 scopes/s`)
+
+| Platform (`source`) | Jobs (`n`) | Full-Body `n` | `local_accept` | OOT | Quarantine | Full-Body Skill Cov | Avg Skills / Job | Seniority Cov | AI Non-Zero | Avg L2 Conf |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `104` | 34,027 | 14,965 | 96.72% | 3.07% | 0.21% | 97.67% | 7.39 | 76.99% | 3.42% | 0.7850 |
+| `cake` | 15,527 | 15,527 | 97.86% | 2.13% | 0.01% | **99.69%** | 16.43 | 96.50% | 25.09% | 0.7287 |
+| `linkedin` | 2,197 | 1,468 | 96.04% | 3.87% | 0.09% | 99.18% | 14.25 | 83.80% | 7.97% | 0.7284 |
+| `yourator` | 1,784 | 1,775 | **98.88%** | 0.95% | 0.17% | 98.59% | 8.42 | 69.34% | 7.68% | 0.8080 |
+| `taiwanjobs` | 331 | 325 | 97.89% | 2.11% | 0.00% | 67.38% | 3.11 | 59.21% | 0.91% | 0.8645 |
+| **All Backfill (`0` errors)** | **53,866** | **34,060** | **97.10%** | **2.75%** | **0.15%** | **98.41%** | **11.82** | **82.53%** | **9.98%** | **0.7677** |
+
+*(Total extracted skills: `402,629`; verbatim offset match rate: **`100.0%`**; schema/contract validation errors: **`0`**.)*

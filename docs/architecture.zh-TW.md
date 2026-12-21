@@ -94,3 +94,16 @@ Tier-1 分支遵循實證確立的**「只讀不回傳（Read-Only Attention）�
 #### F. Float64 校準與異常值感知 Per-Channel Mixed INT8 量化（[`role_calibration.py`](../src/role_calibration.py)、[`export_onnx_v97.py`](../src/export_onnx_v97.py)）
 1. **Float64 階層溫度校準**：修正 FP32 L-BFGS-B 梯度下溢凍結問題，於 `dev` 擬合 `(T1, T2, α)`，使 ECE 大幅下降 **`-45.9%`**（`0.0401 → 0.0217`）。
 2. **Per-Channel Mixed INT8**：實驗證實 12 層 Transformer `FFN output.dense` 存在極端逐通道離群值，若僅保留頭部為 FP32 仍會有 `3.992` Logit 漂移；將 **`FFN output.dense` 與所有任務頭保留為 FP32**，其餘編碼器 `MatMul`/`Gemm` 採用 **`per_channel=True`（x86 `reduce_range=True`）** 搭配 `QuantizedWordEmbedding`（per-row `int8` + `float16` scale，250k 詞表由 `~384 MB` 壓至 `~97 MB`），即可將最大 L2 Logit 漂移大減 **`-78.0%`**（`3.973 → 0.873`）並完整保留精度。
+
+### 2.4 V11 Fast 正式架構（`XDataUnifiedModelV11Fast` — 體積縮小 `4.6×`、速度提升 `3.5×–3.7×`）
+
+為在不犧牲 V10.0 九頭多任務精度的前提下大幅降低 Cloud Run CPU 延遲與冷啟動下載成本，**V11.0（`Exp 15`, Arm 3 v9）** 導入六項結構與匯出升級（[`model_v11_fast.py`](../src/model_v11_fast.py)、[`raw_chunker_v11.py`](../src/raw_chunker_v11.py)、[`vocab_pruner_v11.py`](../src/vocab_pruner_v11.py)、[`export_onnx_v11.py`](../src/export_onnx_v11.py)）：
+
+1. **`6L + FFN-2048` 蒸餾學生與 `OutlierClippedQAT`**：編碼器層數減半（`12L → 6L`）、FFN 縮窄（`3072 → 2048`），並於蒸餾訓練插入可折疊的 `ffn_outlier_clip_val = 6.0` 量化感知閘門，使 **全部 6 層 `FFN output.dense`** 都能安全量化為 Per-Channel INT8（ONNX 內零剩餘 FP32 編碼器 MatMul）。
+2. **`250K → 50K` 裁剪雙語詞表（`vocab_pruner_v11.py`）**：依語料詞頻保留前 50,000 個繁中、英文與技術子詞，`tokenizer.json` 由 `17.1 MB → 1.96 MB`（`-88.5%`），詞嵌入表縮小約 `5×`。
+3. **句界對齊打包（`overlap=0`）與原生 2D 有效視窗打包（`raw_chunker_v11.py`）**：沿句尾／換行／項目符號切分而不重複字元，並將變長批次攤平為 `[N_active_windows, L_batch]` + `doc_ids` + `win_pos_ids`，徹底消除矩形 `[B, max_K, max_L]` 批次中 `28%–42%` 的空 padding 視窗。
+4. **分離式 2 層 `LightweightMetaEncoder`（`14.17 MB` INT8）與 LRU 快取**：修復 V10.0 單圖匯出把 12 層編碼器重複追蹤 3 次的瓶頸；`company_name` 與 `industry_raw` 改由獨立 `2L/256d` INT8 編碼器計算一次並存入執行緒安全 LRU 快取（`4,096` 筆，實測命中率 `47.6%`）。
+5. **`SharedMultiQueryAttnPool`**：將 5 個獨立的 Tier-1 多查詢注意力池化（`ind`, `sen`, `mgr`, `ai`, `sec`）合併為單一矩陣投射 `[N_win, L, total_q]`，減少 CPU kernel 排程開銷。
+6. **凍結骨幹 `HybridSpanRefinerV11` + 獨立 `span_zone_head`**：為拉回逼近 V10.0 的原文技能 Span F1 同時保證 Role、Tier-1 與 QualityFlag **bit-exact 零退化**，最終精煉階段凍結骨幹與所有文件級任務頭，僅以輕量殘差模組（3 層膨脹深度捲積 `d = 1, 2, 4` + GLU 門控 + 1 層 `256d` 多頭自注意力 + 獨立 `span_zone_head`）於 `BandedSpanHeadV7` 前精煉 `h_span`。
+
+最終分離式 INT8 ONNX 套件（`xdata_v11_main_int8.onnx` `117.6 MB` + `xdata_v11_meta_encoder_int8.onnx` `14.2 MB` + `span_heads.npz` `6.1 MB` + `tokenizer.json` `1.96 MB` + `acl_calibration.npz` `1.48 MB` + manifest）總計 **`135.19 MB`**，可由 [`src/build_v110_prod_bundle.py`](../src/build_v110_prod_bundle.py) 一鍵重現建置。

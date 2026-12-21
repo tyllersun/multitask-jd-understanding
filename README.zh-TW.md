@@ -16,7 +16,7 @@
 | **Zero-Gemini ACL 與 OSR** | [`docs/acl_and_osr.zh-TW.md`](docs/acl_and_osr.zh-TW.md) ([EN](docs/acl_and_osr.md)) | Split Conformal (LAC) + 同 L1 保底、4D/7D OOF Hybrid OSR + KG Skill-PMI、Multi-View `P(L1 ∣ Industry)`、`KgCompanyResolver` 與 8 道閘門 |
 | **實證基準與 837K 審計** | [`docs/benchmarks.zh-TW.md`](docs/benchmarks.zh-TW.md) ([EN](docs/benchmarks.md)) | 跨範式與 5 臂消融、CJK 五桶診斷、量化帕累托、8 法 OSR、Tier-1 擴容總表、V5 93 類與 837K 全庫正式重標記審計 |
 | **資料演進與職類體系** | [`docs/data_and_taxonomy.zh-TW.md`](docs/data_and_taxonomy.zh-TW.md) ([EN](docs/data_and_taxonomy.md)) | `銀標起步 → 149.1K V5 潔淨語料`、五層零洩漏防線、人工標註三大鐵則、完整 `16` L1 / `81→93` L2 職類表與 `17` 類技能 |
-| **核心模型與匯出程式碼** | [`src/README.md`](src/README.md) | 主力 V9.5–V10.0 模型（`src/model_v95_tier1.py`）、ONNX 匯出（`src/export_onnx_v97.py`）、ACL 校準（`src/build_v97_acl_calibration.py`） |
+| **核心模型與匯出程式碼** | [`src/README.md`](src/README.md) | 主力 V11.0 Fast（`src/model_v11_fast.py`、`src/export_onnx_v11.py`、`src/build_v110_prod_bundle.py`）與 V9.5–V10.0（`src/model_v95_tier1.py`、`src/export_onnx_v97.py`） |
 | **基準實驗與評測腳本** | [`experiments/README.md`](experiments/README.md) | 零洩漏消融實驗（`experiments/benchmark_study/`）、Golden 300 評分（`experiments/golden_eval/`）、Kaggle 腳本與 v1–v8 歷史報告 |
 
 ---
@@ -42,6 +42,8 @@
 | **QualityFlag 資料異常偵測** | `20` 筆真實未見異常 + `1,633` 乾淨（`384d` / `75K 768d`） | Real AUROC **`0.9617`**（`R@FPR1% 75.0%`） / **`0.9528`**（`R@FPR2% 75.0%`）；Synth **`0.9684`** |
 | **Per-Channel Mixed INT8 量化** | `384d` (`137.8 MB`) / `768d` (`602.7` & `602.46 MB`) | 最大 L2 Logit 漂移大降 **`-78.0%`**（`3.973 → 0.873`）；CPU 加速 `1.245x`（`0.855` vs `0.850` FP32） |
 | **參數量與推論延遲效率** | 動態分窗單一編碼器（`121.4M`）對比雙模型 `XLM-R-base`（`556M`） | Role MF1（`0.8974` vs `0.8744`）與 Skill F1 雙雙反超，且 GPU 延遲降低 **`-39.6%`** |
+| **V11.0 Fast 正式 INT8 套件（Exp 15）** | `6L + FFN 2048 Outlier-QAT + 50K 詞表 + HybridSpanRefinerV11`（[`v11.0-arm3-v9`](https://github.com/tyllersun/multitask-jd-understanding/releases/tag/v11.0-arm3-v9)） | **`135.19 MB`**（較 V10.0 縮小 **`4.6×`**）；CPU **`68.26 ms/doc`** 混合 / **`230.35 ms/doc`** 長文（快 **`3.52×–3.73×`**）；`Tier-1 L2 0.8356`、`Golden L2 0.7904`、`Skill Strict/Rel 0.5947/0.6810`、`neg_leak=0`、`QF AUROC 0.9661`、`dev OSR AUROC 0.9467` |
+| **V11.0 53.8K 線上補跑品質審計** | `53,866` 筆 pending 職缺（`52,277` 去重文本，T4 FP16 `600.5s`、`87.1 scopes/s`） | **`100.0%`** verbatim、**`98.41%`** 全文技能覆蓋（平均 `11.82` 個）、**`97.10%`** `local_accept`、**`2.75%`** OOT、**`0.15%`** quarantine、**`0`** 驗證錯誤 |
 
 ---
 
@@ -73,6 +75,7 @@
 | **12** | **無 Gemini API 配額下仍需有限樣本誤差保證之本地直出路由** | **Split Conformal Prediction (LAC) + 同 L1 保底**（[`src/build_v97_acl_calibration.py`](src/build_v97_acl_calibration.py)） | 依融合聯合機率之 LAC 不符合度分數估計有限樣本分位數 `q̂_{1−α}`，區分 Singleton 直出與同 L1 保底 | **`76.6%`–`77.46%`** Singleton 覆蓋達 **`94.52%`–`94.96%`** 準確率；同 L1 保底達 **`98.0%`–`98.58%`** |
 | **13** | **原生 `p_oot` 過度自信**、OOT 原型坍縮與樣本內馬氏距離洩漏 | **OOF Hybrid OSR（4D / 7D KG Skill-PMI）**（[`src/build_v97_acl_calibration.py`](src/build_v97_acl_calibration.py)） | `0.75` 坍縮原型過濾 + 分層 5 折 OOF Ledoit-Wolf 馬氏距離 + Free Energy + 球面邊際 + `p_oot`（+ 選配 7D Skill-PMI）非負融合 | Golden OOT `Rec@95%Ret` **3.0 倍**（`22.2% → 66.7%`）；7D Skill-PMI 再降 `@98%` 誤報 **`-4.33 pp`** |
 | **14** | **跨平台公司／集團別名洩漏（`13.26%`/`17.16%`）**、銀標毒害與災難遺忘 | **KG 防洩漏主動學習飛輪**（[`src/active_learning/flywheel_sampler.py`](src/active_learning/flywheel_sampler.py)） | 5 訊號 AL 評分 + 64-bit SimHash + `KgCompanyResolver` 實體／集團封鎖 + Silver-Poison Guard + 70/30 Replay + 8 道閘門 | `15%` 預算即達全量 `99%` Macro-F1；`50%` 預算（`0.9116`）反超 `100%` 雜訊全池（`0.9097`） |
+| **15** | **12 層 CPU 延遲與 627 MB 套件體積瓶頸**（Zero-Gemini Cloud Run 每日推論） | **V11 Fast 分離圖壓縮 + 凍結骨幹 Span 精煉器**（[`src/model_v11_fast.py`](src/model_v11_fast.py)、[`src/export_onnx_v11.py`](src/export_onnx_v11.py)） | `6L FFN-2048` + `OutlierClippedQAT` + `50K` 裁剪詞表 + 獨立 `2L` meta 編碼器（LRU 快取）+ `overlap=0` 2D 有效視窗打包 + `HybridSpanRefinerV11`（膨脹捲積 `d=1,2,4` + `256d` MHSA）與獨立 `span_zone_head` | **`135.19 MB`**（縮小 **`4.6×`**）、CPU 快 **`3.52×–3.73×`**（混合 `68.26 ms`）、Role/Tier-1/QF 零退化、`dev OSR AUROC 0.9467` |
 
 ---
 
@@ -88,14 +91,19 @@ multitask-jd-understanding/
 │   ├── data_and_taxonomy(.zh-TW).md #   149.1K 資料演進史、零洩漏防線與 V4→V5 職類體系
 │   ├── figures/ & equations/        #   架構圖 SVG/PNG 與手機友善渲染數學公式圖卡
 ├── src/                             # 核心模型、分窗前處理、ACL 校準與 ONNX 匯出主程式
-│   ├── model_v95_tier1.py           #   ★ 主力 V9.5–V10.0 九頭統一模型（384d / 768d）
+│   ├── model_v11_fast.py            #   ★ 主力 V11.0 6L FFN-2048 + HybridSpanRefinerV11
+│   ├── raw_chunker_v11.py           #   ★ 句界對齊（overlap=0）2D 有效視窗打包器
+│   ├── vocab_pruner_v11.py          #   ★ 250K → 50K 頻率／領域詞表裁剪工具
+│   ├── export_onnx_v11.py           #   ★ 分離式 meta + main INT8 ONNX 匯出（零重複編碼器）
+│   ├── build_v110_prod_bundle.py    #   ★ 可重現 V110 span_heads + dev ACL 校準打包器
+│   ├── model_v95_tier1.py           #   V9.5–V10.0 九頭統一教師模型（384d / 768d）
 │   ├── raw_chunker_v9.py / model_v9.py # SP-DyChunk + 1D ChunkRoPE + ZoneGatedRoleHeadV9
-│   ├── export_onnx_v97.py           #   ★ Per-Channel Mixed INT8 + V5 CLI + 內嵌 ACL 校準
-│   ├── build_v97_acl_calibration.py #   ★ Conformal LAC + OOF Hybrid OSR + Multi-View ACL
-│   ├── active_learning/             #   ★ KgCompanyResolver + 5 訊號 AL + 8 道閘門驗證
+│   ├── export_onnx_v97.py           #   Per-Channel Mixed INT8 + V5 CLI + 內嵌 ACL 校準
+│   ├── build_v97_acl_calibration.py #   Conformal LAC + OOF Hybrid OSR + Multi-View ACL
+│   ├── active_learning/             #   KgCompanyResolver + 5 訊號 AL + 8 道閘門驗證
 │   └── ...                          #   基礎 V7/V8 模型、訓練器、推論封裝與 QAT
 ├── experiments/                     # 基準研究、Golden 300 評分、Kaggle 腳本與歷史報表
-│   ├── benchmark_study/             #   消融腳本與實證 JSON 報表（Exp 1–14）
+│   ├── benchmark_study/             #   消融腳本與實證 JSON 報表（Exp 1–15）
 │   ├── golden_eval/                 #   Golden 300 盲測抽樣、IAA 與評分工具
 │   ├── kaggle/                      #   獨立封裝之 Kaggle T4 訓練／消融執行器
 │   └── checkpoints_history/         #   歷史 v1–v8 校準與指標 JSON 報表歸檔
@@ -109,10 +117,24 @@ multitask-jd-understanding/
 
 ---
 
+## 預訓練模型發布（GitHub Release）
+
+- **V11.0 Fast INT8 ONNX 套件（`v11.0-arm3-v9`，`135.19 MB`）**：請至 [GitHub Releases (`v11.0-arm3-v9`)](https://github.com/tyllersun/multitask-jd-understanding/releases/tag/v11.0-arm3-v9) 下載 `xdata-unified-v110-onnx-bundle.tar.gz` 與 `SHA256SUMS.txt`。內容包含 `xdata_v11_main_int8.onnx`、`xdata_v11_meta_encoder_int8.onnx`、`span_heads.npz`、`tokenizer.json`（50K 裁剪詞表）、`acl_calibration.npz`、`model_manifest.json` 與 `acl_calibration_summary.json`。
+
+---
+
 ## 快速開始與本地驗證指令
 
 ```bash
-# 1. 匯出 Per-Channel Mixed INT8 ONNX + 擬合 Conformal / OOF Hybrid OSR / Multi-View ACL 校準包
+# 1a. 建置並校準 V11.0 Fast 正式 INT8 ONNX 套件
+python3 src/build_v110_prod_bundle.py \
+  --arm3-dir path/to/arm3_6l_ffn2048_qat \
+  --v100-manifest path/to/v100_model_manifest.json \
+  --dev-jsonl path/to/v101_wave6_full_splits.jsonl \
+  --out-dir v110_onnx_bundle \
+  --threads 4
+
+# 1b. 匯出舊版 V9.7–V10.0 12 層 Per-Channel Mixed INT8 ONNX + ACL 校準包
 export XDATA_PIPELINES_ROOT=/path/to/xdata-pipelines
 export PYTHONPATH=/path/to/xdata-pipelines:src:.
 python3 src/export_onnx_v97.py \

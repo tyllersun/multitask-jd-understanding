@@ -1,0 +1,196 @@
+{
+  "n_jobs": 53866,
+  "n_unique_scopes": 52277,
+  "bundle_sha256": "36a9d40e844e73901fa801bc49b7d3a22f859f86c1c7eff824e79f1f403b3c3b",
+  "validation_errors": 0,
+  "overall": {
+    "accept_pct": 97.1,
+    "oot_pct": 2.75,
+    "quarantine_pct": 0.15,
+    "full_body_n": 34060,
+    "full_body_skill_cov_pct": 98.41,
+    "full_body_avg_skills": 11.82,
+    "sen_cov_pct": 82.53,
+    "ai_nonzero_pct": 9.98,
+    "avg_l2_conf": 0.7677,
+    "verbatim_rate_pct": 100.0,
+    "total_skills": 402629
+  },
+  "by_source": {
+    "104": {
+      "n": 34027,
+      "full_body_n": 14965,
+      "accept_pct": 96.72,
+      "oot_pct": 3.07,
+      "quar_pct": 0.21,
+      "full_skill_cov_pct": 97.67,
+      "full_avg_skills": 7.39,
+      "sen_cov_pct": 76.99,
+      "ai_nonzero_pct": 3.42,
+      "avg_l2_conf": 0.785
+    },
+    "cake": {
+      "n": 15527,
+      "full_body_n": 15527,
+      "accept_pct": 97.86,
+      "oot_pct": 2.13,
+      "quar_pct": 0.01,
+      "full_skill_cov_pct": 99.69,
+      "full_avg_skills": 16.43,
+      "sen_cov_pct": 96.5,
+      "ai_nonzero_pct": 25.09,
+      "avg_l2_conf": 0.7287
+    },
+    "linkedin": {
+      "n": 2197,
+      "full_body_n": 1468,
+      "accept_pct": 96.04,
+      "oot_pct": 3.87,
+      "quar_pct": 0.09,
+      "full_skill_cov_pct": 99.18,
+      "full_avg_skills": 14.25,
+      "sen_cov_pct": 83.8,
+      "ai_nonzero_pct": 7.97,
+      "avg_l2_conf": 0.7284
+    },
+    "yourator": {
+      "n": 1784,
+      "full_body_n": 1775,
+      "accept_pct": 98.88,
+      "oot_pct": 0.95,
+      "quar_pct": 0.17,
+      "full_skill_cov_pct": 98.59,
+      "full_avg_skills": 8.42,
+      "sen_cov_pct": 69.34,
+      "ai_nonzero_pct": 7.68,
+      "avg_l2_conf": 0.808
+    },
+    "taiwanjobs": {
+      "n": 331,
+      "full_body_n": 325,
+      "accept_pct": 97.89,
+      "oot_pct": 2.11,
+      "quar_pct": 0.0,
+      "full_skill_cov_pct": 67.38,
+      "full_avg_skills": 3.11,
+      "sen_cov_pct": 59.21,
+      "ai_nonzero_pct": 0.91,
+      "avg_l2_conf": 0.8645
+    }
+  },
+  "top_15_roles": [
+    [
+      "sales",
+      3515
+    ],
+    [
+      "retail_associate",
+      2270
+    ],
+    [
+      "administrative_assistant",
+      2164
+    ],
+    [
+      "food_service_worker",
+      1836
+    ],
+    [
+      "finance_accounting",
+      1737
+    ],
+    [
+      "unknown",
+      1562
+    ],
+    [
+      "marketing",
+      1516
+    ],
+    [
+      "project_manager",
+      1463
+    ],
+    [
+      "production_operator",
+      1436
+    ],
+    [
+      "operations",
+      1425
+    ],
+    [
+      "manufacturing_quality_engineer",
+      1295
+    ],
+    [
+      "hardware_engineer",
+      1238
+    ],
+    [
+      "cook",
+      1205
+    ],
+    [
+      "warehouse_operator",
+      1159
+    ],
+    [
+      "teacher",
+      1073
+    ]
+  ],
+  "quality_flags": {
+    "clean": 44152,
+    "title_body_mismatch": 5987,
+    "non_jd_or_malformed": 3727
+  },
+  "ai_adoption": {
+    "none": 48490,
+    "ai_integrator": 1402,
+    "ai_user": 3322,
+    "ai_builder": 652
+  },
+  "top_10_industries": [
+    [
+      "ecommerce_retail_wholesale",
+      7722
+    ],
+    [
+      "semiconductor_ic",
+      6072
+    ],
+    [
+      "electronics_hardware_mfg",
+      5666
+    ],
+    [
+      "fnb_hospitality_travel",
+      5128
+    ],
+    [
+      "healthcare_biotech_pharma",
+      4773
+    ],
+    [
+      "software_internet_ai",
+      4609
+    ],
+    [
+      "industrial_traditional_mfg",
+      4307
+    ],
+    [
+      "construction_realestate_mep",
+      2845
+    ],
+    [
+      "consumer_lifestyle_services",
+      2325
+    ],
+    [
+      "education_research_training",
+      2262
+    ]
+  ]
+}

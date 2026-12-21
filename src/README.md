@@ -4,7 +4,17 @@
 
 Core model architectures, long-context chunkers, statistical calibration, Zero-Gemini Active Continuous Learning (ACL), and ONNX export modules.
 
-## Flagship V9.5–V10.0 Production Pipeline
+## Flagship V11.0 Fast Production Pipeline
+
+| File | Responsibility |
+|---|---|
+| [`model_v11_fast.py`](model_v11_fast.py) | `XDataUnifiedModelV11Fast` (`6L + FFN-2048` + `OutlierClippedQAT`), `LightweightMetaEncoder`, `SharedMultiQueryAttnPool`, `HybridSpanRefinerV11` + `span_zone_head`, calibrated distillation loss |
+| [`raw_chunker_v11.py`](raw_chunker_v11.py) | Sentence-aligned packer (`overlap_chars=0`) & native 2D active-window collation (`doc_ids`, `win_pos_ids`) |
+| [`vocab_pruner_v11.py`](vocab_pruner_v11.py) | Frequency/domain `250K → 50K` XLM-R vocabulary & embedding pruner |
+| [`export_onnx_v11.py`](export_onnx_v11.py) | Split INT8 ONNX exporter (`meta_encoder` + `main`, zero duplicate encoder copies, foldable QAT) |
+| [`build_v110_prod_bundle.py`](build_v110_prod_bundle.py) | Reproducible V110 production bundler: `span_heads.npz` parity check, `dev` ACL/OSR calibration & `model_manifest.json` |
+
+## V9.5–V10.0 Teacher & Shared Pipeline
 
 | File | Responsibility |
 |---|---|

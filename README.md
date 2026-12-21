@@ -16,7 +16,7 @@ Training, statistical calibration, Zero-Gemini Active Continuous Learning (ACL),
 | **Zero-Gemini ACL & OSR** | [`docs/acl_and_osr.md`](docs/acl_and_osr.md) ([繁中](docs/acl_and_osr.zh-TW.md)) | Split Conformal (LAC) + Same-L1 hedging, 4D/7D OOF Hybrid OSR + KG Skill-PMI, Multi-View `P(L1 ∣ Industry)`, `KgCompanyResolver` & 8-Gate Flywheel |
 | **Benchmarks & 837K Audit** | [`docs/benchmarks.md`](docs/benchmarks.md) ([繁中](docs/benchmarks.zh-TW.md)) | Cross-paradigm & 5-arm ablations, CJK sparsity diagnostics, Quantization Pareto, 8-method OSR, Tier-1 scaling, V5 93-class & 837K full-corpus audit |
 | **Data Evolution & Taxonomy** | [`docs/data_and_taxonomy.md`](docs/data_and_taxonomy.md) ([繁中](docs/data_and_taxonomy.zh-TW.md)) | `Silver Bootstrap → 149.1K Clean V5 Corpus`, 5-layer zero-leakage governance, 3 annotation rules, full `16` L1 / `81→93` L2 taxonomy & `17` skill categories |
-| **Core Model & Export Code** | [`src/README.md`](src/README.md) | Flagship V9.5–V10.0 model (`src/model_v95_tier1.py`), ONNX exporter (`src/export_onnx_v97.py`), ACL calibrator (`src/build_v97_acl_calibration.py`) |
+| **Core Model & Export Code** | [`src/README.md`](src/README.md) | Flagship V11.0 Fast (`src/model_v11_fast.py`, `src/export_onnx_v11.py`, `src/build_v110_prod_bundle.py`) & V9.5–V10.0 (`src/model_v95_tier1.py`, `src/export_onnx_v97.py`) |
 | **Experiments & Evaluation** | [`experiments/README.md`](experiments/README.md) | Zero-leakage ablation runners (`experiments/benchmark_study/`), Golden 300 scoring (`experiments/golden_eval/`), Kaggle kernels, v1–v8 reports |
 
 ---
@@ -42,6 +42,8 @@ Training, statistical calibration, Zero-Gemini Active Continuous Learning (ACL),
 | **QualityFlag Anomaly Detection** | `20` real unseen + `1,633` clean (`384d` / `75K 768d`) | Real AUROC **`0.9617`** (`R@FPR1% 75.0%`) / **`0.9528`** (`R@FPR2% 75.0%`); Synth **`0.9684`** |
 | **Per-Channel Mixed INT8 Quantization** | `384d` (`137.8 MB`) / `768d` (`602.7` & `602.46 MB`) | **`-78.0%`** max L2 logit drift (`3.973 → 0.873`); `1.245x` CPU speedup (`0.855` vs `0.850` FP32) |
 | **Parameter & Inference Efficiency** | Dynamic-Chunk Single Encoder (`121.4M`) vs Dual `XLM-R-base` (`556M`) | Beats `556M` dual models on Role MF1 (`0.8974` vs `0.8744`) & Skill F1 at **`-39.6%`** T4 latency |
+| **V11.0 Fast Production INT8 Bundle (Exp 15)** | `6L + FFN 2048 Outlier-QAT + 50K Vocab + HybridSpanRefinerV11` ([`v11.0-arm3-v9`](https://github.com/tyllersun/multitask-jd-understanding/releases/tag/v11.0-arm3-v9)) | **`135.19 MB`** (**`4.6×` smaller** vs V10.0); CPU **`68.26 ms/doc`** mix / **`230.35 ms/doc`** long (**`3.52×–3.73×` faster**); `Tier-1 L2 0.8356`, `Golden L2 0.7904`, `Skill Strict/Rel 0.5947/0.6810`, `neg_leak=0`, `QF AUROC 0.9661`, `dev OSR AUROC 0.9467` |
+| **V11.0 53.8K Production Backfill Audit** | `53,866` pending JDs (`52,277` unique scopes, T4 FP16 in `600.5s`, `87.1 scopes/s`) | **`100.0%`** verbatim, **`98.41%`** full-body skill cov (`11.82` avg), **`97.10%`** `local_accept`, **`2.75%`** OOT, **`0.15%`** quarantine, **`0`** validation errors |
 
 ---
 
@@ -73,6 +75,7 @@ In large-scale Traditional Chinese and cross-lingual recruitment pipelines, repl
 | **12** | **Zero-Gemini deployment needs bounded-error local routing** | **Split Conformal Prediction (LAC) + Same-L1 Hedging** ([`src/build_v97_acl_calibration.py`](src/build_v97_acl_calibration.py)) | Finite-sample quantile `q̂_{1−α}` on joint calibrated L1/L2 probabilities; Singleton accept vs same-L1 set hedge | **`76.6%`–`77.46%`** Singleton coverage at **`94.52%`–`94.96%`** acc; **`98.0%`–`98.58%`** Same-L1 acc |
 | **13** | **Overconfident `p_oot`**, collapsed OOT prototypes, and in-sample Mahalanobis leakage | **OOF Hybrid OSR (4D / 7D KG Skill-PMI)** ([`src/build_v97_acl_calibration.py`](src/build_v97_acl_calibration.py)) | `0.75` collapsed-prototype filter + 5-fold stratified OOF Ledoit-Wolf Mahalanobis + Energy + Spherical Margin + `p_oot` (+ optional 7D Skill-PMI) via `coef ≥ 0` logistic fusion | Golden OOT `Rec@95%Ret` **3.0x** (`22.2% → 66.7%`); 7D Skill-PMI cuts `@98%` FPR **`-4.33 pp`** |
 | **14** | **Cross-source company/group leaks (`13.26%`/`17.16%`)**, silver poisoning & forgetting | **KG-Guarded Active Learning Flywheel** ([`src/active_learning/flywheel_sampler.py`](src/active_learning/flywheel_sampler.py)) | 5-signal AL score + 64-bit SimHash + `KgCompanyResolver` entity/group holdout guard + Silver-Poison Guard + 70/30 Replay + 8-Gate Promotion | `15%` AL budget hits `99%` full-pool F1; `50%` beats `100%` noisy pool (`0.9116` vs `0.9097`) |
+| **15** | **12L CPU latency & 627 MB bundle bottleneck** in zero-Gemini Cloud Run daily inference | **V11 Fast Split-Graph Compression + Frozen-Backbone Span Refiner** ([`src/model_v11_fast.py`](src/model_v11_fast.py), [`src/export_onnx_v11.py`](src/export_onnx_v11.py)) | `6L FFN-2048` + `OutlierClippedQAT` + `50K` pruned vocab + decoupled `2L` meta encoder (LRU cached) + `overlap=0` 2D active-window packing + `HybridSpanRefinerV11` (`d=1,2,4` dilated conv + `256d` MHSA) & dedicated `span_zone_head` | **`135.19 MB`** (**`4.6×` smaller**), CPU **`3.52×–3.73×` faster** (`68.26 ms` mix), zero regression on Role/Tier-1/QF, `dev OSR AUROC 0.9467` |
 
 ---
 
@@ -88,14 +91,19 @@ multitask-jd-understanding/
 │   ├── data_and_taxonomy(.zh-TW).md #   149.1K data evolution, zero-leakage & V4→V5 taxonomy
 │   ├── figures/ & equations/        #   Paper SVG/PNG diagrams & mobile-safe LaTeX PNGs
 ├── src/                             # Core model, chunker, calibration & ONNX export code
-│   ├── model_v95_tier1.py           #   ★ Flagship 9-head V9.5–V10.0 unified model (384d/768d)
+│   ├── model_v11_fast.py            #   ★ Flagship V11.0 6L FFN-2048 + HybridSpanRefinerV11
+│   ├── raw_chunker_v11.py           #   ★ Sentence-aligned (overlap=0) 2D active-window packer
+│   ├── vocab_pruner_v11.py          #   ★ 250K → 50K frequency/domain vocabulary pruner
+│   ├── export_onnx_v11.py           #   ★ Split meta + main INT8 ONNX exporter (no dup encoder)
+│   ├── build_v110_prod_bundle.py    #   ★ Reproducible V110 span_heads + dev ACL calibrator
+│   ├── model_v95_tier1.py           #   V9.5–V10.0 9-head unified teacher model (384d/768d)
 │   ├── raw_chunker_v9.py / model_v9.py # SP-DyChunk + 1D ChunkRoPE + ZoneGatedRoleHeadV9
-│   ├── export_onnx_v97.py           #   ★ Per-Channel Mixed INT8 + V5 CLI + embedded ACL
-│   ├── build_v97_acl_calibration.py #   ★ Conformal LAC + OOF Hybrid OSR + Multi-View ACL
-│   ├── active_learning/             #   ★ KgCompanyResolver + 5-signal AL + 8-Gate verifier
+│   ├── export_onnx_v97.py           #   Per-Channel Mixed INT8 + V5 CLI + embedded ACL
+│   ├── build_v97_acl_calibration.py #   Conformal LAC + OOF Hybrid OSR + Multi-View ACL
+│   ├── active_learning/             #   KgCompanyResolver + 5-signal AL + 8-Gate verifier
 │   └── ...                          #   Foundational V7/V8 models, trainers, inference, QAT
 ├── experiments/                     # Benchmarks, Golden 300 eval, Kaggle runners & v1-v8 logs
-│   ├── benchmark_study/             #   Ablation scripts & verified JSON reports (Exp 1–14)
+│   ├── benchmark_study/             #   Ablation scripts & verified JSON reports (Exp 1–15)
 │   ├── golden_eval/                 #   Golden 300 blind extraction, IAA & scoring
 │   ├── kaggle/                      #   Self-contained Kaggle T4 training/ablation runners
 │   └── checkpoints_history/         #   Historical v1–v8 calibration & metrics JSON reports
@@ -109,10 +117,24 @@ multitask-jd-understanding/
 
 ---
 
+## Pretrained Model Releases
+
+- **V11.0 Fast INT8 ONNX Bundle (`v11.0-arm3-v9`, `135.19 MB`)**: Download `xdata-unified-v110-onnx-bundle.tar.gz` + `SHA256SUMS.txt` from [GitHub Releases (`v11.0-arm3-v9`)](https://github.com/tyllersun/multitask-jd-understanding/releases/tag/v11.0-arm3-v9). Contains `xdata_v11_main_int8.onnx`, `xdata_v11_meta_encoder_int8.onnx`, `span_heads.npz`, `tokenizer.json` (50K pruned), `acl_calibration.npz`, `model_manifest.json`, and `acl_calibration_summary.json`.
+
+---
+
 ## Quickstart CLI & Verification
 
 ```bash
-# 1. Export Per-Channel Mixed INT8 ONNX + fit Conformal / OOF Hybrid OSR / Multi-View ACL bundle
+# 1a. Build & calibrate V11.0 Fast production INT8 ONNX bundle
+python3 src/build_v110_prod_bundle.py \
+  --arm3-dir path/to/arm3_6l_ffn2048_qat \
+  --v100-manifest path/to/v100_model_manifest.json \
+  --dev-jsonl path/to/v101_wave6_full_splits.jsonl \
+  --out-dir v110_onnx_bundle \
+  --threads 4
+
+# 1b. Export legacy V9.7–V10.0 12L Per-Channel Mixed INT8 ONNX + ACL bundle
 export XDATA_PIPELINES_ROOT=/path/to/xdata-pipelines
 export PYTHONPATH=/path/to/xdata-pipelines:src:.
 python3 src/export_onnx_v97.py \

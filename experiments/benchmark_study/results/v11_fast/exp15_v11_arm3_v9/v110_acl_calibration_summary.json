@@ -1,0 +1,49 @@
+{
+  "bundle_dir": "v110_onnx_bundle",
+  "version": "v110",
+  "arch_variant": "xdata_v11_fast",
+  "n_dev_rows": 1178,
+  "n_dev_in_tax": 1086,
+  "n_dev_oot": 92,
+  "dev_l2_acc": 0.8232,
+  "span_parity_cat_max_abs_diff": 4.3e-06,
+  "span_parity_assert_max_abs_diff": 1.8e-06,
+  "total_bundle_mb": 135.19,
+  "elapsed_sec": 58.52,
+  "acl_calibration_file": "acl_calibration.npz",
+  "conformal": {
+    "alpha_default": 0.08,
+    "n_cal": 1086,
+    "quantiles": {
+      "0.05": 0.971112,
+      "0.08": 0.921399,
+      "0.1": 0.881363,
+      "0.12": 0.842499
+    }
+  },
+  "osr_calibration": {
+    "thr_95ret": 0.368642,
+    "thr_90ret": -0.218082,
+    "dev_auroc": 0.9467,
+    "n_dev_oot": 92,
+    "feature_names": [
+      "mahalanobis",
+      "energy",
+      "spherical_oot_margin",
+      "p_oot"
+    ],
+    "calibration_method": "oof_cv",
+    "oof_folds": 5,
+    "coef_nonnegative": true,
+    "collapsed_oot_proto_indices": [
+      4,
+      17,
+      18
+    ]
+  },
+  "multiview_calibration": {
+    "ind_l1_conflict_thr": 0.05,
+    "num_industries": 18,
+    "num_l1": 16
+  }
+}
