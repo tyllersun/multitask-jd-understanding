@@ -47,10 +47,12 @@ try:
         LightweightMetaEncoder,
         MetaEmbeddingCache,
         OutlierClippedQATLinear,
+        PerTaskMultiQueryAttnPool,
         RotaryCrossChunkFusionV11,
         SharedMultiQueryAttnPool,
         V11ModelConfig,
         XDataUnifiedModelV11Fast,
+        _ClippedLinearExport,
         attach_v11_ffn_qat,
         compact_kept_tokens,
         compute_speculative_gate_loss,
@@ -893,6 +895,317 @@ class TestV11FastArchitecture(unittest.TestCase):
                 self.assertEqual(o_fp32[k].shape, o_int8[k].shape)
                 self.assertTrue(np.isfinite(o_fp32[k]).all())
                 self.assertTrue(np.isfinite(o_int8[k]).all())
+
+    def test_12_planb_8l_features_export_and_parity(self):
+        from vocab_pruner_v11 import _is_essential_fallback_piece
+        self.assertTrue(_is_essential_fallback_piece('ก'))
+        self.assertTrue(_is_essential_fallback_piece('▁ง'))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_p = Path(tmp)
+            tok_p, _ = _make_word_tok_file(tmp_p / 'tok.json', vocab_size=256)
+            cfg = V11ModelConfig(
+                backbone_from_config=True,
+                vocab_size=256,
+                num_layers=4,
+                hidden_size=64,
+                intermediate_size=128,
+                num_attention_heads=4,
+                split_layer=1,
+                enable_early_gate=False,
+                meta_num_layers=3,
+                meta_hidden_size=48,
+                meta_intermediate_size=96,
+                meta_num_heads=4,
+                tier1_pool_mode='per_task',
+                tier1_pool_queries=3,
+                enable_ffn_qat=True,
+                ffn_keep_clip_on_export=True,
+                fp32_last_n_ffn_output=2,
+                span_refiner_mode='hybrid_conv_attn',
+                span_refiner_dim=64,
+                span_refiner_rope=True,
+                span_skip_layer=2,
+                qf_duty_cos_features=True,
+                num_l2=12,
+                num_l1=4,
+                role_dim=32,
+            )
+            m = XDataUnifiedModelV11Fast(cfg).eval()
+            self.assertIsInstance(m.shared_mq_pool, PerTaskMultiQueryAttnPool)
+            self.assertEqual(m.shared_mq_pool.n_q, 3)
+            self.assertIsInstance(m.encoder.encoder.layer[0].output.dense, OutlierClippedQATLinear)
+            self.assertIsInstance(m.encoder.encoder.layer[1].output.dense, OutlierClippedQATLinear)
+            self.assertIsInstance(m.encoder.encoder.layer[2].output.dense, nn.Linear)
+            self.assertIsInstance(m.encoder.encoder.layer[3].output.dense, nn.Linear)
+            self.assertEqual(m.qf_scalar_skip.in_features, 8)
+            self.assertTrue(m.span_refiner.use_rope)
+            self.assertIsNotNone(m.span_refiner.mid_skip_proj)
+
+            # Check folded _ClippedLinearExport keeps clip op on layers 0..1
+            self.assertIsInstance(m.encoder.encoder.layer[0].output.dense.to_export_linear(), _ClippedLinearExport)
+
+            # Check excluded_non_skills hard-neg mask (non-overlapping + ASCII word-boundary only)
+            raw_offs = [[(0, 6), (7, 11), (12, 16), (17, 24)]]  # "Python less team PyTorch"
+            y_sp, pu_ign, noise_neg, _, _ = _build_banded_span_and_bio_targets_v11(
+                raw_offs,
+                [0],
+                [{'body': 'Python less team PyTorch', 'skills': [{'term': 'Python'}]}],
+                seq_len=4,
+                max_width=4,
+                excluded_non_skills=['less', 'Python', 'am'],
+            )
+            self.assertEqual(float(y_sp[0, 0, 0].item()), 1.0)
+            self.assertFalse(bool(noise_neg[0, 0, 0].item()))  # protected positive!
+            self.assertTrue(bool(noise_neg[0, 1, 0].item()))   # hard-neg 'less'
+            self.assertFalse(bool(noise_neg[0, 2, 0].item()))  # 'am' must NOT match inside 'team'!
+
+            # Forward + distill loss with h_fused/h_span & l2_logit_boost
+            ids = torch.full((3, 14), 5, dtype=torch.long)
+            att = torch.ones((3, 14), dtype=torch.long)
+            att[1, 10:] = 0
+            it = torch.zeros((3, 14), dtype=torch.long); it[:, 1:4] = 1
+            ib = torch.zeros((3, 14), dtype=torch.long); ib[:, 5:12] = 1; ib = ib * att
+            sids = torch.zeros((3, 14), dtype=torch.long); sids[:, 5:9] = 1; sids[:, 9:12] = 2; sids = sids * ib
+            doc_ids = torch.tensor([0, 0, 1], dtype=torch.long)
+            wpos = torch.tensor([0, 1, 0], dtype=torch.long)
+            ht = torch.tensor([1.0, 0.0], dtype=torch.float32)
+            co_ids = torch.full((2, 6), 8, dtype=torch.long)
+            co_att = torch.ones((2, 6), dtype=torch.long)
+
+            from model_v11_fast import set_v11_qat_mode
+            set_v11_qat_mode(m, False)
+            with torch.no_grad():
+                pt_out = m(
+                    ids, att, it, ib, sids, doc_ids, wpos, ht,
+                    co_input_ids=co_ids, co_attention_mask=co_att,
+                    ind_input_ids=co_ids, ind_attention_mask=co_att,
+                    has_co=torch.ones(2), has_ind_raw=torch.ones(2),
+                    prune_mode='none',
+                )
+            self.assertIn('h_fused', pt_out)
+            t_fake = dict(pt_out)
+            t_fake['h_span'] = pt_out['h_out'].detach()
+            d_res = compute_v11_distillation_loss(
+                pt_out, t_fake, l2_logit_boost=3.0, token_hidden_weight=1.0, span_hidden_weight=0.5,
+                valid_token_mask=att,
+            )
+            self.assertTrue(torch.isfinite(d_res['loss']))
+
+            # Export ONNX & verify Clip + FP32 last 2 FFN output.dense + parity
+            bdir = tmp_p / 'planb_bundle'
+            manifest = export_v11_onnx_bundle(
+                m, tok_p, bdir, quantize_int8=True, quantize_ffn_output=True,
+                quantize_word_embeddings=False, keep_fp32=True,
+            )
+            main_info = manifest['artifacts']['xdata_v11_main']
+            self.assertEqual(main_info['fp32_stats']['duplicate_encoder_copies'], 0)
+            self.assertEqual(main_info['int8_stats']['duplicate_encoder_copies'], 0)
+            self.assertEqual(main_info['quant_summary']['fp32_last_ffn_nodes'], 2)
+            self.assertEqual(main_info['int8_stats']['fp32_encoder_linear_matmuls'], 2)
+            self.assertGreater(main_info['int8_stats']['int8_encoder_linear_matmuls'], 0)
+
+            fp32_proto = onnx.load(main_info['fp32_path'], load_external_data=False)
+            clip_nodes = [n for n in fp32_proto.graph.node if n.op_type == 'Clip']
+            self.assertGreaterEqual(len(clip_nodes), 2)
+
+            r_fp32 = V11OnnxRuntimeRunner(bdir, use_int8=False, intra_op_num_threads=1, graph_optimization='basic')
+            vco = r_fp32.meta_sess.run(None, {'input_ids': co_ids.numpy(), 'attention_mask': co_att.numpy()})[0]
+            o_fp32 = r_fp32.run_batch(
+                {'input_ids': ids, 'attention_mask': att, 'is_title_mask': it, 'is_body_mask': ib,
+                 'sentence_ids': sids, 'doc_ids': doc_ids, 'win_pos_ids': wpos, 'has_title': ht},
+                v_co=vco, v_ind_raw=vco, has_co=np.ones(2, np.float32), has_ind_raw=np.ones(2, np.float32),
+            )
+            for pt_k, ort_k in (
+                ('l2_logits', 'role_l2_logits'),
+                ('industry_logits', 'industry_logits'),
+                ('quality_flag_logits', 'quality_flag_logits'),
+                ('banded_span_scores', 'banded_span_scores'),
+            ):
+                diff = float(np.abs(pt_out[pt_k].numpy() - o_fp32[ort_k]).max())
+                self.assertLess(diff, 1e-3, f'PlanB parity mismatch {pt_k}: {diff}')
+
+            r_int8 = V11OnnxRuntimeRunner(bdir, use_int8=True, intra_op_num_threads=1)
+            o_int8 = r_int8.run_batch(
+                {'input_ids': ids, 'attention_mask': att, 'is_title_mask': it, 'is_body_mask': ib,
+                 'sentence_ids': sids, 'doc_ids': doc_ids, 'win_pos_ids': wpos, 'has_title': ht},
+                v_co=vco, v_ind_raw=vco, has_co=np.ones(2, np.float32), has_ind_raw=np.ones(2, np.float32),
+            )
+            for k in ('role_l2_logits', 'industry_logits', 'quality_flag_logits', 'banded_span_scores'):
+                self.assertTrue(np.isfinite(o_int8[k]).all())
+
+    def test_wsp_surgery_v113_optimizations(self):
+        from benchmark_study.run_exp15_v11_pareto import EXP15_ARMS
+        from model_v11_fast import fold_v11_qat_for_export, set_v11_qat_mode
+
+        # 1. Verify EXP15_ARMS definitions (keeping arm6 intact!)
+        self.assertIn('arm6_v111_8l_ffn2048_planb', EXP15_ARMS)
+        self.assertIn('arm7_v113_8l_wsp_opt', EXP15_ARMS)
+        self.assertIn('arm8_v113_7l_wsp_fast', EXP15_ARMS)
+        a7 = EXP15_ARMS['arm7_v113_8l_wsp_opt']
+        self.assertEqual(a7.span_skip_layer, 3)
+        self.assertEqual(a7.meta_num_layers, 2)
+        self.assertEqual(a7.meta_hidden_size, 256)
+        self.assertEqual(a7.meta_intermediate_size, 768)
+        self.assertEqual(a7.fp32_ffn_output_layers, (4, 5, 7))
+        self.assertEqual(a7.fp32_attn_output_layers, (4, 5))
+        self.assertTrue(a7.wrap_attn_output_qat)
+        self.assertEqual(a7.layer_align_pairs[-1], (7, 11))
+        self.assertGreater(a7.query_ortho_weight, 0.0)
+
+        a8 = EXP15_ARMS['arm8_v113_7l_wsp_fast']
+        self.assertEqual(a8.num_layers, 7)
+        self.assertEqual(a8.fp32_ffn_output_layers, (4, 6))
+        self.assertEqual(a8.fp32_attn_output_layers, (4,))
+
+        # 2. Config JSON round-trip preserves tuple[int, ...]
+        cfg = V11ModelConfig(
+            backbone_from_config=True,
+            vocab_size=256,
+            num_layers=5,
+            hidden_size=64,
+            intermediate_size=128,
+            num_attention_heads=4,
+            split_layer=2,
+            enable_early_gate=False,
+            meta_num_layers=2,
+            meta_hidden_size=32,
+            meta_intermediate_size=64,
+            meta_num_heads=4,
+            tier1_pool_mode='per_task',
+            tier1_pool_queries=3,
+            span_refiner_mode='hybrid_conv_attn',
+            span_refiner_dim=48,
+            span_refiner_rope=True,
+            span_skip_layer=3,
+            qf_duty_cos_features=True,
+            enable_ffn_qat=True,
+            ffn_keep_clip_on_export=True,
+            fp32_ffn_output_layers=(1, 4),
+            fp32_attn_output_layers=(1, 2),
+            wrap_attn_output_qat=True,
+            num_l2=12,
+            num_l1=4,
+            role_dim=32,
+        )
+        cfg_rt = V11ModelConfig.from_dict(json.loads(json.dumps(cfg.to_dict())))
+        self.assertEqual(cfg_rt.fp32_ffn_output_layers, (1, 4))
+        self.assertEqual(cfg_rt.fp32_attn_output_layers, (1, 2))
+        self.assertTrue(cfg_rt.wrap_attn_output_qat)
+
+        # 3. Targeted QAT wrapping & skipping for both FFN output.dense and attention.output.dense
+        m = XDataUnifiedModelV11Fast(cfg)
+        layers = m.encoder.encoder.layer
+        for li in range(5):
+            if li in (1, 4):
+                self.assertNotIsInstance(layers[li].output.dense, OutlierClippedQATLinear)
+            else:
+                self.assertIsInstance(layers[li].output.dense, OutlierClippedQATLinear)
+            if li in (1, 2):
+                self.assertNotIsInstance(layers[li].attention.output.dense, OutlierClippedQATLinear)
+            else:
+                self.assertIsInstance(layers[li].attention.output.dense, OutlierClippedQATLinear)
+
+        # 4. Query orthogonality loss (PerTask & Shared): >0 when correlated, ~0 when orthogonal
+        per_pool = PerTaskMultiQueryAttnPool(dim=16, hidden=8, out_dim=8, n_queries_per_task=3)
+        with torch.no_grad():
+            for t in per_pool.TASK_NAMES:
+                per_pool.query_scores[t].weight.copy_(torch.ones((3, 8)))
+        l_corr = per_pool.query_orthogonality_loss()
+        self.assertAlmostEqual(float(l_corr.item()), 1.0, places=4)
+        l_corr.backward()
+        self.assertIsNotNone(per_pool.query_scores['ind'].weight.grad)
+        with torch.no_grad():
+            for t in per_pool.TASK_NAMES:
+                per_pool.query_scores[t].weight.zero_()
+                per_pool.query_scores[t].weight[:3, :3].copy_(torch.eye(3))
+        self.assertLess(float(per_pool.query_orthogonality_loss().item()), 1e-6)
+
+        sh_pool = SharedMultiQueryAttnPool(dim=16, hidden=8, out_dim=8, n_queries_per_task=2)
+        with torch.no_grad():
+            sh_pool.query_scores.weight.copy_(torch.ones((10, 8)))
+        self.assertAlmostEqual(float(sh_pool.query_orthogonality_loss().item()), 1.0, places=4)
+
+        # 5. Multi-layer hidden collection + layer_align_loss + l7_var_reg_loss gradient check
+        ids = torch.full((2, 12), 5, dtype=torch.long)
+        att = torch.ones((2, 12), dtype=torch.long)
+        it = torch.zeros((2, 12), dtype=torch.long); it[:, 1:3] = 1
+        ib = torch.zeros((2, 12), dtype=torch.long); ib[:, 4:10] = 1
+        sids = torch.zeros((2, 12), dtype=torch.long); sids[:, 4:10] = 1
+        doc_ids = torch.tensor([0, 1], dtype=torch.long)
+        wpos = torch.tensor([0, 0], dtype=torch.long)
+        ht = torch.tensor([1.0, 1.0], dtype=torch.float32)
+        co_ids = torch.full((2, 5), 7, dtype=torch.long)
+        co_att = torch.ones((2, 5), dtype=torch.long)
+
+        m.train()
+        set_v11_qat_mode(m, False)
+        out = m(
+            ids, att, it, ib, sids, doc_ids, wpos, ht,
+            co_input_ids=co_ids, co_attention_mask=co_att,
+            ind_input_ids=co_ids, ind_attention_mask=co_att,
+            has_co=torch.ones(2), has_ind_raw=torch.ones(2),
+            prune_mode='none',
+            collect_layer_indices=(1, 3, 4),
+        )
+        self.assertEqual(set(out['layer_hidden_states'].keys()), {1, 3, 4})
+        t_out = {
+            'l2_logits': out['l2_logits'].detach(),
+            'z_doc': out['z_doc'].detach(),
+            'layer_hidden_states': {
+                k: (v.detach() + 0.5 * torch.randn_like(v))
+                for k, v in out['layer_hidden_states'].items()
+            },
+        }
+        d_res = compute_v11_distillation_loss(
+            out, t_out,
+            layer_align_pairs=((1, 1), (3, 3), (4, 4)),
+            layer_align_weight=0.45,
+            l7_var_reg_weight=0.05,
+            l7_var_target_std=0.5,
+            valid_token_mask=att,
+        )
+        self.assertGreater(float(d_res['layer_align_loss'].item()), 0.0)
+        self.assertGreater(float(d_res['l7_var_reg_loss'].item()), 0.0)
+        (d_res['loss'] + 0.015 * m.shared_mq_pool.query_orthogonality_loss()).backward()
+        self.assertIsNotNone(layers[1].output.dense.weight.grad)
+        self.assertIsNotNone(layers[4].output.dense.weight.grad)
+
+        # 6. Targeted FP32 ONNX export (2 FFN out + 2 attn out = 4 FP32, 30 - 4 = 26 INT8)
+        m.eval()
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_p = Path(tmp)
+            tok_p, _ = _make_word_tok_file(tmp_p / 'tok.json')
+            bdir = tmp_p / 'v113_bundle'
+            manifest = export_v11_onnx_bundle(
+                m, tok_p, bdir,
+                quantize_int8=True,
+                quantize_ffn_output=True,
+                quantize_word_embeddings=False,
+                keep_fp32=True,
+            )
+            self.assertEqual(manifest['fp32_ffn_output_layers'], [1, 4])
+            self.assertEqual(manifest['fp32_attn_output_layers'], [1, 2])
+            self.assertEqual(manifest['folded_qat_layers'], 6)  # 3 FFN + 3 attn o_proj
+            main_info = manifest['artifacts']['xdata_v11_main']
+            self.assertEqual(main_info['quant_summary']['fp32_last_ffn_nodes'], 2)
+            self.assertEqual(main_info['quant_summary']['fp32_attn_out_nodes'], 2)
+            self.assertEqual(main_info['int8_stats']['fp32_encoder_linear_matmuls'], 4)
+            self.assertEqual(main_info['int8_stats']['int8_encoder_linear_matmuls'], 5 * 6 - 4)
+
+            r_int8 = V11OnnxRuntimeRunner(bdir, use_int8=True, intra_op_num_threads=1)
+            vco = r_int8.meta_sess.run(None, {'input_ids': co_ids.numpy(), 'attention_mask': co_att.numpy()})[0]
+            o_int8 = r_int8.run_batch(
+                {'input_ids': ids, 'attention_mask': att, 'is_title_mask': it, 'is_body_mask': ib,
+                 'sentence_ids': sids, 'doc_ids': doc_ids, 'win_pos_ids': wpos, 'has_title': ht},
+                v_co=vco, v_ind_raw=vco, has_co=np.ones(2, np.float32), has_ind_raw=np.ones(2, np.float32),
+            )
+            for k in ('role_l2_logits', 'industry_logits', 'quality_flag_logits', 'banded_span_scores'):
+                self.assertTrue(np.isfinite(o_int8[k]).all())
+
+        # Ensure fold helper works cleanly on a fresh copy too
+        m_fold = XDataUnifiedModelV11Fast(cfg)
+        self.assertEqual(fold_v11_qat_for_export(m_fold), 6)
 
 
 if __name__ == '__main__':

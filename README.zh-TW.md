@@ -42,6 +42,7 @@
 | **QualityFlag 資料異常偵測** | `20` 筆真實未見異常 + `1,633` 乾淨（`384d` / `75K 768d`） | Real AUROC **`0.9617`**（`R@FPR1% 75.0%`） / **`0.9528`**（`R@FPR2% 75.0%`）；Synth **`0.9684`** |
 | **Per-Channel Mixed INT8 量化** | `384d` (`137.8 MB`) / `768d` (`602.7` & `602.46 MB`) | 最大 L2 Logit 漂移大降 **`-78.0%`**（`3.973 → 0.873`）；CPU 加速 `1.245x`（`0.855` vs `0.850` FP32） |
 | **參數量與推論延遲效率** | 動態分窗單一編碼器（`121.4M`）對比雙模型 `XLM-R-base`（`556M`） | Role MF1（`0.8974` vs `0.8744`）與 Skill F1 雙雙反超，且 GPU 延遲降低 **`-39.6%`** |
+| **V11.3 P2 正式 INT8 套件（`wsp-surgery` + Wave 9）** | `8L + FFN 2048` 選擇性 FP32 (`5/43`) + `2L/256d` Meta (`16.23 MB`) + 凍結骨幹 P2 + **4D OSR**（[`v11.3-arm7-wsp-opt-p2`](https://github.com/tyllersun/multitask-jd-understanding/releases/tag/v11.3-arm7-wsp-opt-p2)） | **`183.03 MB`**（gzip `161.58 MiB`）；`tier1` Manager **`0.6893`**（`+8.21 pp`）、OSR AUROC **`0.9480`**、Conf70 L2 **`0.9495`**；`qf_eval` R@2%FPR **`0.65`**（`+20 pp`）；`sea_eval` 全項創高（L2 **`0.6957`**、Skill Strict **`0.5872`**）；`golden_300` L2 MF1 **`0.7883`**、`ex_all_983_fp` **`125`**（`-32%` vs V11.0） |
 | **V11.0 Fast 正式 INT8 套件（Exp 15）** | `6L + FFN 2048 Outlier-QAT + 50K 詞表 + HybridSpanRefinerV11`（[`v11.0-arm3-v9`](https://github.com/tyllersun/multitask-jd-understanding/releases/tag/v11.0-arm3-v9)） | **`135.19 MB`**（較 V10.0 縮小 **`4.6×`**）；CPU **`68.26 ms/doc`** 混合 / **`230.35 ms/doc`** 長文（快 **`3.52×–3.73×`**）；`Tier-1 L2 0.8356`、`Golden L2 0.7904`、`Skill Strict/Rel 0.5947/0.6810`、`neg_leak=0`、`QF AUROC 0.9661`、`dev OSR AUROC 0.9467` |
 | **V11.0 53.8K 線上補跑品質審計** | `53,866` 筆 pending 職缺（`52,277` 去重文本，T4 FP16 `600.5s`、`87.1 scopes/s`） | **`100.0%`** verbatim、**`98.41%`** 全文技能覆蓋（平均 `11.82` 個）、**`97.10%`** `local_accept`、**`2.75%`** OOT、**`0.15%`** quarantine、**`0`** 驗證錯誤 |
 
@@ -119,7 +120,8 @@ multitask-jd-understanding/
 
 ## 預訓練模型發布（GitHub Release）
 
-- **V11.0 Fast INT8 ONNX 套件（`v11.0-arm3-v9`，`135.19 MB`）**：請至 [GitHub Releases (`v11.0-arm3-v9`)](https://github.com/tyllersun/multitask-jd-understanding/releases/tag/v11.0-arm3-v9) 下載 `xdata-unified-v110-onnx-bundle.tar.gz` 與 `SHA256SUMS.txt`。內容包含 `xdata_v11_main_int8.onnx`、`xdata_v11_meta_encoder_int8.onnx`、`span_heads.npz`、`tokenizer.json`（50K 裁剪詞表）、`acl_calibration.npz`、`model_manifest.json` 與 `acl_calibration_summary.json`。
+- **V11.3 P2 INT8 ONNX 套件（`v11.3-arm7-wsp-opt-p2`，現行線上，`183.03 MB`）**：請至 [GitHub Releases (`v11.3-arm7-wsp-opt-p2`)](https://github.com/tyllersun/multitask-jd-understanding/releases/tag/v11.3-arm7-wsp-opt-p2) 下載 `xdata-unified-v113-onnx-bundle.tar.gz` 與 `SHA256SUMS.txt`；完整升級說明與跨版本對照表見 [`docs/releases/v11.3-arm7-wsp-opt-p2.md`](docs/releases/v11.3-arm7-wsp-opt-p2.md)。
+- **V11.0 Fast INT8 ONNX 套件（`v11.0-arm3-v9`，前版線上，`135.19 MB`）**：請至 [GitHub Releases (`v11.0-arm3-v9`)](https://github.com/tyllersun/multitask-jd-understanding/releases/tag/v11.0-arm3-v9) 下載 `xdata-unified-v110-onnx-bundle.tar.gz` 與 `SHA256SUMS.txt`。內容包含 `xdata_v11_main_int8.onnx`、`xdata_v11_meta_encoder_int8.onnx`、`span_heads.npz`、`tokenizer.json`（50K 裁剪詞表）、`acl_calibration.npz`、`model_manifest.json` 與 `acl_calibration_summary.json`。
 
 ---
 

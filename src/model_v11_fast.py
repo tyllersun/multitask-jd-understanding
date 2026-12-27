@@ -88,10 +88,20 @@ class V11ModelConfig:
     meta_max_position_embeddings: int = 72
 
     use_shared_mq_pool: bool = True
+    tier1_pool_mode: str = 'shared'
+    tier1_pool_queries: int = 2
     ffn_outlier_clip_val: float | None = 6.0
+    ffn_keep_clip_on_export: bool = False
+    fp32_last_n_ffn_output: int = 0
+    fp32_ffn_output_layers: tuple[int, ...] = ()
+    fp32_attn_output_layers: tuple[int, ...] = ()
+    wrap_attn_output_qat: bool = False
     enable_ffn_qat: bool = False
     span_refiner_mode: str = 'mlp'
     span_refiner_dim: int = 256
+    span_refiner_rope: bool = False
+    span_skip_layer: int | None = None
+    qf_duty_cos_features: bool = False
 
     num_l2: int = 93
     num_l1: int = 16
@@ -110,7 +120,29 @@ class V11ModelConfig:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> V11ModelConfig:
         valid = {f.name for f in cls.__dataclass_fields__.values()}  # type: ignore[attr-defined]
-        return cls(**{k: v for k, v in data.items() if k in valid})
+        filtered = {k: v for k, v in data.items() if k in valid}
+        for key in ('fp32_ffn_output_layers', 'fp32_attn_output_layers'):
+            if key in filtered and isinstance(filtered[key], (list, tuple)):
+                filtered[key] = tuple(int(x) for x in filtered[key])
+        return cls(**filtered)
+
+
+class _ClippedLinearExport(nn.Module):
+    """Pure ONNX opset-17 `Clip -> MatMul -> Add` wrapper preserving FFN activation clipping."""
+
+    def __init__(self, weight: torch.Tensor, bias: torch.Tensor | None, clip_val: float):
+        super().__init__()
+        self.in_features = int(weight.shape[1])
+        self.out_features = int(weight.shape[0])
+        self.weight = nn.Parameter(weight.detach().float().clone())
+        self.bias = nn.Parameter(bias.detach().float().clone()) if bias is not None else None
+        self.clip_val = float(clip_val)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        orig_dtype = x.dtype
+        xf = x.float().clamp(-self.clip_val, self.clip_val)
+        bf = self.bias.float() if self.bias is not None else None
+        return F.linear(xf, self.weight.float(), bf).to(orig_dtype)
 
 
 class OutlierClippedQATLinear(nn.Module):
@@ -161,8 +193,10 @@ class OutlierClippedQATLinear(nn.Module):
         bf = self.bias.float() if self.bias is not None else None
         return F.linear(x_q, w_q, bf).to(orig_dtype)
 
-    def to_export_linear(self) -> nn.Linear:
-        """Fold learned weights back into a pure `nn.Linear` for clean ONNX export."""
+    def to_export_linear(self) -> nn.Module:
+        """Fold learned weights into a pure `nn.Linear` (or `_ClippedLinearExport` when enabled) for ONNX export."""
+        if self.keep_clip_on_export and self.clip_val is not None:
+            return _ClippedLinearExport(self.weight, self.bias, self.clip_val)
         lin = nn.Linear(self.in_features, self.out_features, bias=(self.bias is not None))
         with torch.no_grad():
             lin.weight.copy_(self.weight.detach().float())
@@ -194,17 +228,58 @@ def attach_v11_ffn_qat(
     clip_val: float = 6.0,
     wrap_all_encoder_linears: bool = False,
     qat_enabled: bool = True,
+    keep_clip_on_export: bool = False,
+    skip_last_n_layers: int = 0,
+    skip_ffn_layers: tuple[int, ...] | list[int] = (),
+    wrap_attn_output: bool = False,
+    skip_attn_output_layers: tuple[int, ...] | list[int] = (),
+    attn_clip_val: float | None = None,
 ) -> int:
-    """Wrap FFN `output.dense` (or all encoder Linears) with `OutlierClippedQATLinear`."""
+    """Wrap FFN `output.dense` (and optionally `attention.output.dense`, or all encoder Linears) with `OutlierClippedQATLinear`."""
+    layers = model.encoder.encoder.layer if hasattr(model.encoder, 'encoder') else model.encoder.layer
+    n_layers = len(layers)
+    cutoff = max(0, n_layers - int(skip_last_n_layers)) if skip_last_n_layers > 0 else n_layers
+    skip_ffn_set = {int(x) for x in skip_ffn_layers}
+    skip_attn_set = {int(x) for x in skip_attn_output_layers}
+    eff_attn_clip = clip_val if attn_clip_val is None else attn_clip_val
     replaced = 0
-    for parent, attr in _iter_encoder_linear_slots(model.encoder, only_ffn_output=(not wrap_all_encoder_linears)):
-        mod = getattr(parent, attr)
-        if isinstance(mod, nn.Linear):
-            c_val = clip_val if (parent.__class__.__name__.endswith('Output') and not wrap_all_encoder_linears or attr == 'dense') else None
-            setattr(parent, attr, OutlierClippedQATLinear(mod, clip_val=c_val, qat_enabled=qat_enabled))
-            replaced += 1
-        elif isinstance(mod, OutlierClippedQATLinear):
-            mod.qat_enabled = qat_enabled
+    for l_idx, layer in enumerate(layers):
+        if wrap_all_encoder_linears:
+            if l_idx >= cutoff:
+                continue
+            slots = (
+                (layer.attention.self, 'query', None),
+                (layer.attention.self, 'key', None),
+                (layer.attention.self, 'value', None),
+                (layer.attention.output, 'dense', clip_val),
+                (layer.intermediate, 'dense', clip_val),
+                (layer.output, 'dense', clip_val),
+            )
+        else:
+            slot_list: list[tuple[nn.Module, str, float | None]] = []
+            skip_this_ffn = (l_idx in skip_ffn_set) if skip_ffn_set else (skip_last_n_layers > 0 and l_idx >= cutoff)
+            if not skip_this_ffn:
+                slot_list.append((layer.output, 'dense', clip_val))
+            if wrap_attn_output and l_idx not in skip_attn_set:
+                slot_list.append((layer.attention.output, 'dense', eff_attn_clip))
+            slots = tuple(slot_list)
+        for parent, attr, c_val in slots:
+            mod = getattr(parent, attr)
+            if isinstance(mod, nn.Linear):
+                setattr(
+                    parent,
+                    attr,
+                    OutlierClippedQATLinear(
+                        mod,
+                        clip_val=c_val,
+                        qat_enabled=qat_enabled,
+                        keep_clip_on_export=keep_clip_on_export,
+                    ),
+                )
+                replaced += 1
+            elif isinstance(mod, OutlierClippedQATLinear):
+                mod.qat_enabled = qat_enabled
+                mod.keep_clip_on_export = bool(keep_clip_on_export)
     return replaced
 
 
@@ -572,6 +647,96 @@ class SharedMultiQueryAttnPool(nn.Module):
             out[name] = F.normalize(self.out_projs[name](sl), p=2, dim=-1, eps=1e-6)
         return out
 
+    def query_orthogonality_loss(self) -> torch.Tensor:
+        """Mean squared off-diagonal cosine similarity across each task's attention queries."""
+        w_all = self.query_scores.weight.float()
+        if self.n_q <= 1:
+            return w_all.new_zeros(())
+        eye = torch.eye(self.n_q, device=w_all.device, dtype=torch.bool)
+        losses: list[torch.Tensor] = []
+        for ti in range(self.n_tasks):
+            w = w_all[ti * self.n_q: (ti + 1) * self.n_q]
+            wn = F.normalize(w, p=2, dim=-1, eps=1e-6)
+            gram = torch.matmul(wn, wn.t())
+            losses.append((gram[~eye] ** 2).mean())
+        return torch.stack(losses).mean()
+
+
+class PerTaskMultiQueryAttnPool(nn.Module):
+    """Decoupled per-task multi-query attention pool (5 dedicated LayerNorm+GELU projections)."""
+
+    TASK_NAMES = ('ind', 'sen', 'mgr', 'ai', 'sec')
+
+    def __init__(self, dim: int = 768, hidden: int = 192, out_dim: int = 256, n_queries_per_task: int = 3):
+        super().__init__()
+        self.dim = int(dim)
+        self.n_q = int(n_queries_per_task)
+        self.key_projs = nn.ModuleDict({
+            t: nn.Sequential(nn.Linear(dim, hidden), nn.LayerNorm(hidden), nn.GELU())
+            for t in self.TASK_NAMES
+        })
+        self.query_scores = nn.ModuleDict({
+            t: nn.Linear(hidden, self.n_q, bias=False)
+            for t in self.TASK_NAMES
+        })
+        self.out_projs = nn.ModuleDict({
+            t: nn.Linear(dim * self.n_q, out_dim)
+            for t in self.TASK_NAMES
+        })
+
+    def forward(
+        self,
+        h: torch.Tensor,
+        attention_mask: torch.Tensor,
+        doc_oh: torch.Tensor,
+        task_weights: tuple[torch.Tensor | None, ...],
+    ) -> dict[str, torch.Tensor]:
+        N_win, L, D = h.shape
+        B = doc_oh.shape[1]
+        hf = h.float()
+        valid_f = (attention_mask > 0).float()
+        doc_oh_t = doc_oh.t().unsqueeze(-1)  # [B, N_win, 1]
+        out: dict[str, torch.Tensor] = {}
+
+        for name, tw in zip(self.TASK_NAMES, task_weights):
+            scores_raw = self.query_scores[name](self.key_projs[name](hf))  # [N_win, L, n_q]
+            if tw is None:
+                vqf = valid_f
+                bq = torch.zeros_like(hf[..., 0])
+            else:
+                twf = tw.float().clamp(min=0.0, max=1.0)
+                strict_f = valid_f * (twf > 0.05).float()
+                has_strict = (torch.matmul(doc_oh.t(), strict_f.sum(dim=1, keepdim=True)) > 0.5).float()
+                doc_has_strict = torch.matmul(doc_oh, has_strict)
+                vqf = doc_has_strict * strict_f + (1.0 - doc_has_strict) * valid_f
+                bq = 0.5 * torch.log(twf.clamp(min=1e-3))
+            vqf_q = vqf.unsqueeze(-1)
+            scores = (scores_raw + bq.unsqueeze(-1)) * vqf_q + (-1e4) * (1.0 - vqf_q)
+            s_win_max = scores.max(dim=1).values  # [N_win, n_q]
+            m_doc = (s_win_max.unsqueeze(0) * doc_oh_t + (-1e4) * (1.0 - doc_oh_t)).max(dim=1).values  # [B, n_q]
+            m_win = torch.matmul(doc_oh, m_doc).unsqueeze(1)
+            w_unnorm = torch.exp((scores - m_win).clamp(min=-60.0, max=0.0)) * vqf_q
+            w_doc_sum = torch.matmul(doc_oh.t(), w_unnorm.sum(dim=1)).clamp(min=1e-9)  # [B, n_q]
+            pooled_win = torch.matmul(w_unnorm.transpose(1, 2), hf)  # [N_win, n_q, D]
+            pooled_doc = torch.matmul(doc_oh.t(), pooled_win.reshape(N_win, self.n_q * D)).reshape(B, self.n_q, D)
+            pooled_doc = pooled_doc / w_doc_sum.unsqueeze(-1)
+            out[name] = F.normalize(self.out_projs[name](pooled_doc.reshape(B, self.n_q * D)), p=2, dim=-1, eps=1e-6)
+        return out
+
+    def query_orthogonality_loss(self) -> torch.Tensor:
+        """Mean squared off-diagonal cosine similarity across each task's attention queries."""
+        first_w = next(iter(self.query_scores.values())).weight.float()
+        if self.n_q <= 1:
+            return first_w.new_zeros(())
+        eye = torch.eye(self.n_q, device=first_w.device, dtype=torch.bool)
+        losses: list[torch.Tensor] = []
+        for name in self.TASK_NAMES:
+            w = self.query_scores[name].weight.float()
+            wn = F.normalize(w, p=2, dim=-1, eps=1e-6)
+            gram = torch.matmul(wn, wn.t())
+            losses.append((gram[~eye] ** 2).mean())
+        return torch.stack(losses).mean()
+
 
 class EarlyZoneGate(nn.Module):
     """Scheme A differentiable speculative sentence gate executed after Layer `split_layer`."""
@@ -778,15 +943,23 @@ def compute_v11_distillation_loss(
     logit_weight: float = 1.0,
     span_weight: float = 0.5,
     meta_weight: float = 0.5,
+    l2_logit_boost: float = 1.0,
+    token_hidden_weight: float = 0.0,
+    span_hidden_weight: float = 0.0,
+    layer_align_pairs: tuple[tuple[int, int], ...] = (),
+    layer_align_weight: float = 0.0,
+    l7_var_reg_weight: float = 0.0,
+    l7_var_target_std: float = 0.025,
     meta_distill_proj: nn.Module | None = None,
     has_co: torch.Tensor | None = None,
     has_ind_raw: torch.Tensor | None = None,
     valid_span_mask: torch.Tensor | None = None,
     valid_token_mask: torch.Tensor | None = None,
 ) -> dict[str, torch.Tensor]:
-    """Multi-task Logit + Representation + Zone/Span Proposal + Meta Distillation from 12L Teacher."""
+    """Multi-task Logit + Representation + Zone/Span Proposal + Token Hidden + Meta Distillation from 12L Teacher."""
     T = float(temperature)
     kl_losses: list[torch.Tensor] = []
+    kl_weights: list[float] = []
     for key in (
         'l2_logits',
         'l1_logits',
@@ -801,13 +974,28 @@ def compute_v11_distillation_loss(
             s_logp = F.log_softmax(student_out[key].float() / T, dim=-1)
             t_prob = F.softmax(teacher_out[key].detach().float() / T, dim=-1)
             kl_losses.append(F.kl_div(s_logp, t_prob, reduction='batchmean') * (T * T))
+            kl_weights.append(float(l2_logit_boost) if key == 'l2_logits' else 1.0)
 
     for bce_key in ('hybrid_logit', 'seniority_has_logit', 'seniority_coral_logits'):
         if bce_key in student_out and bce_key in teacher_out and student_out[bce_key].shape == teacher_out[bce_key].shape:
             t_soft = torch.sigmoid(teacher_out[bce_key].detach().float() / T)
             kl_losses.append(F.binary_cross_entropy_with_logits(student_out[bce_key].float() / T, t_soft) * (T * T))
+            kl_weights.append(1.0)
 
-    logit_loss = torch.stack(kl_losses).mean() if kl_losses else torch.tensor(0.0, device=student_out['l2_logits'].device)
+    if kl_losses:
+        w_sum = max(1e-6, sum(kl_weights))
+        logit_loss = sum(w * l for w, l in zip(kl_weights, kl_losses)) / w_sum
+    else:
+        logit_loss = torch.tensor(0.0, device=student_out['l2_logits'].device)
+
+    def _masked_token_align(s_h: torch.Tensor, t_h: torch.Tensor) -> torch.Tensor:
+        sn = F.normalize(s_h.float(), p=2, dim=-1, eps=1e-6)
+        tn = F.normalize(t_h.detach().float(), p=2, dim=-1, eps=1e-6)
+        per_tok = (1.0 - (sn * tn).sum(dim=-1)) + (sn - tn).pow(2).mean(dim=-1)
+        if valid_token_mask is not None and valid_token_mask.shape == per_tok.shape:
+            vm = valid_token_mask.float()
+            return (per_tok * vm).sum() / vm.sum().clamp(min=1.0)
+        return per_tok.mean()
 
     if 'z_doc' in student_out and 'z_doc' in teacher_out and student_out['z_doc'].shape == teacher_out['z_doc'].shape:
         z_s = F.normalize(student_out['z_doc'].float(), p=2, dim=-1)
@@ -815,6 +1003,46 @@ def compute_v11_distillation_loss(
         hidden_loss = (1.0 - (z_s * z_t).sum(dim=-1)).mean() + F.mse_loss(z_s, z_t)
     else:
         hidden_loss = torch.tensor(0.0, device=logit_loss.device)
+
+    token_hidden_loss = torch.tensor(0.0, device=logit_loss.device)
+    if float(token_hidden_weight) > 0.0 and 'h_fused' in student_out and 'h_fused' in teacher_out:
+        if student_out['h_fused'].shape == teacher_out['h_fused'].shape:
+            token_hidden_loss = _masked_token_align(student_out['h_fused'], teacher_out['h_fused'])
+
+    span_hidden_loss = torch.tensor(0.0, device=logit_loss.device)
+    if float(span_hidden_weight) > 0.0 and 'h_out' in student_out and 'h_span' in teacher_out:
+        if student_out['h_out'].shape == teacher_out['h_span'].shape:
+            span_hidden_loss = _masked_token_align(student_out['h_out'], teacher_out['h_span'])
+
+    layer_align_loss = torch.tensor(0.0, device=logit_loss.device)
+    if (
+        float(layer_align_weight) > 0.0
+        and layer_align_pairs
+        and 'layer_hidden_states' in student_out
+        and 'layer_hidden_states' in teacher_out
+    ):
+        s_hs = student_out['layer_hidden_states']
+        t_hs = teacher_out['layer_hidden_states']
+        pair_losses: list[torch.Tensor] = []
+        for s_i, t_i in layer_align_pairs:
+            if s_i in s_hs and t_i in t_hs and s_hs[s_i].shape == t_hs[t_i].shape:
+                pair_losses.append(_masked_token_align(s_hs[s_i], t_hs[t_i]))
+        if pair_losses:
+            layer_align_loss = torch.stack(pair_losses).mean()
+
+    l7_var_reg_loss = torch.tensor(0.0, device=logit_loss.device)
+    if float(l7_var_reg_weight) > 0.0 and 'layer_hidden_states' in student_out and student_out['layer_hidden_states']:
+        s_hs = student_out['layer_hidden_states']
+        s_last = s_hs[max(s_hs.keys())].float()
+        if valid_token_mask is not None and valid_token_mask.shape == s_last.shape[:2]:
+            sel = s_last[valid_token_mask > 0]
+            if sel.shape[0] < 4:
+                sel = s_last.reshape(-1, s_last.shape[-1])
+        else:
+            sel = s_last.reshape(-1, s_last.shape[-1])
+        if sel.shape[0] >= 2:
+            tok_norm = F.normalize(sel, p=2, dim=-1, eps=1e-6)
+            l7_var_reg_loss = F.relu(float(l7_var_target_std) - tok_norm.std(dim=0)).mean()
 
     span_parts: list[torch.Tensor] = []
     if 'banded_span_scores' in student_out and 'banded_span_scores' in teacher_out:
@@ -900,6 +1128,10 @@ def compute_v11_distillation_loss(
         + float(hidden_weight) * hidden_loss
         + float(span_weight) * span_loss
         + float(meta_weight) * meta_loss
+        + float(token_hidden_weight) * token_hidden_loss
+        + float(span_hidden_weight) * span_hidden_loss
+        + float(layer_align_weight) * layer_align_loss
+        + float(l7_var_reg_weight) * l7_var_reg_loss
     )
     return {
         'loss': total,
@@ -907,6 +1139,10 @@ def compute_v11_distillation_loss(
         'hidden_loss': hidden_loss.detach(),
         'span_loss': span_loss.detach(),
         'meta_loss': meta_loss.detach(),
+        'token_hidden_loss': token_hidden_loss.detach(),
+        'span_hidden_loss': span_hidden_loss.detach(),
+        'layer_align_loss': layer_align_loss.detach(),
+        'l7_var_reg_loss': l7_var_reg_loss.detach(),
     }
 
 
@@ -1001,6 +1237,9 @@ def init_v11_student_from_teacher(
                 m_std = float(meta_emb.std().item())
                 if t_std > 1e-6 and m_std > 1e-6:
                     meta_emb = meta_emb * (t_std / m_std)
+                pad_id = int(student.cfg.pad_token_id)
+                if 0 <= pad_id < meta_emb.shape[0]:
+                    meta_emb[pad_id].zero_()
                 mv.copy_(meta_emb.to(mv.dtype))
                 meta_svd_init = True
                 copied += 1
@@ -1062,20 +1301,42 @@ def init_v11_student_from_teacher(
 
 
 class HybridSpanRefinerV11(nn.Module):
-    """ONNX opset-17 safe dilated Conv1d + 1-layer bottleneck Self-Attention span refiner."""
+    """ONNX opset-17 safe dilated Conv1d + 1-layer bottleneck Self-Attention span refiner (optional 1D RoPE + mid-layer skip)."""
 
-    def __init__(self, hidden_size: int, role_dim: int, d_mid: int = 256, num_heads: int = 4):
+    def __init__(
+        self,
+        hidden_size: int,
+        role_dim: int,
+        d_mid: int = 256,
+        num_heads: int = 4,
+        *,
+        use_rope: bool = False,
+        mid_skip_dim: int | None = None,
+    ):
         super().__init__()
         self.hidden_size = int(hidden_size)
         self.role_dim = int(role_dim)
         self.d_mid = int(d_mid)
         self.num_heads = int(num_heads)
         self.head_dim = self.d_mid // self.num_heads
+        self.use_rope = bool(use_rope)
         self.in_proj = nn.Sequential(
             nn.Linear(self.hidden_size + self.role_dim, self.d_mid),
             nn.LayerNorm(self.d_mid),
             nn.GELU(),
         )
+        if mid_skip_dim is not None:
+            self.mid_skip_proj: nn.Module | None = nn.Sequential(
+                nn.LayerNorm(int(mid_skip_dim)),
+                nn.Linear(int(mid_skip_dim), self.d_mid),
+            )
+            self.mid_skip_gate: nn.Parameter | None = nn.Parameter(torch.tensor(0.25))
+        else:
+            self.mid_skip_proj = None
+            self.mid_skip_gate = None
+        if self.use_rope:
+            inv_freq = 1.0 / (10000.0 ** (torch.arange(0, self.head_dim, 2).float() / float(max(1, self.head_dim))))
+            self.register_buffer('inv_freq', inv_freq, persistent=False)
         self.convs = nn.ModuleList([
             nn.ModuleDict({
                 'norm': nn.LayerNorm(self.d_mid),
@@ -1099,8 +1360,27 @@ class HybridSpanRefinerV11(nn.Module):
         nn.init.zeros_(out_lin.bias)
         self.out_proj = nn.Sequential(nn.LayerNorm(self.d_mid), out_lin)
 
-    def forward(self, hf: torch.Tensor, z_exp: torch.Tensor, attention_mask: torch.Tensor) -> torch.Tensor:
+    def _apply_seq_rope(self, t: torch.Tensor) -> torch.Tensor:
+        # t: [N, H, L, Dh]
+        L = t.shape[2]
+        pos = torch.arange(L, device=t.device, dtype=torch.float32)
+        freqs = torch.outer(pos, self.inv_freq.to(device=t.device, dtype=torch.float32))  # [L, Dh/2]
+        cos = freqs.cos().view(1, 1, L, -1)
+        sin = freqs.sin().view(1, 1, L, -1)
+        tf = t.float()
+        x1, x2 = tf[..., 0::2], tf[..., 1::2]
+        return torch.stack([x1 * cos - x2 * sin, x1 * sin + x2 * cos], dim=-1).reshape(tf.shape)
+
+    def forward(
+        self,
+        hf: torch.Tensor,
+        z_exp: torch.Tensor,
+        attention_mask: torch.Tensor,
+        h_mid: torch.Tensor | None = None,
+    ) -> torch.Tensor:
         x = self.in_proj(torch.cat([hf.float(), z_exp.float()], dim=-1))
+        if self.mid_skip_proj is not None and self.mid_skip_gate is not None and h_mid is not None:
+            x = x + self.mid_skip_gate.float() * self.mid_skip_proj(h_mid.float())
         attn_f = (attention_mask > 0).float()
         m = attn_f.unsqueeze(-1)
         for blk in self.convs:
@@ -1115,6 +1395,9 @@ class HybridSpanRefinerV11(nn.Module):
         q = q.view(N, L, H, Dh).transpose(1, 2)
         k = k.view(N, L, H, Dh).transpose(1, 2)
         v = v.view(N, L, H, Dh).transpose(1, 2)
+        if self.use_rope:
+            q = self._apply_seq_rope(q)
+            k = self._apply_seq_rope(k)
         scores = torch.matmul(q, k.transpose(-1, -2)) / math.sqrt(Dh)
         scores = scores + (1.0 - attn_f[:, None, None, :]) * (-1e4)
         ao = torch.matmul(torch.softmax(scores, dim=-1), v).transpose(1, 2).reshape(N, L, D)
@@ -1229,9 +1512,16 @@ class XDataUnifiedModelV11Fast(nn.Module):
             norm_aux=True,
         )
 
-        # Optimization #5a: Shared MultiQueryAttnPool
+        # Optimization #5a: Shared or Per-Task MultiQueryAttnPool
         pool_hidden = 192 if D >= 384 else 128
-        self.shared_mq_pool = SharedMultiQueryAttnPool(D, hidden=pool_hidden, out_dim=v_dim, n_queries_per_task=2)
+        if c.tier1_pool_mode == 'per_task':
+            self.shared_mq_pool: nn.Module = PerTaskMultiQueryAttnPool(
+                D, hidden=pool_hidden, out_dim=v_dim, n_queries_per_task=int(c.tier1_pool_queries),
+            )
+        else:
+            self.shared_mq_pool = SharedMultiQueryAttnPool(
+                D, hidden=pool_hidden, out_dim=v_dim, n_queries_per_task=int(c.tier1_pool_queries),
+            )
         self.view_proj = nn.Sequential(nn.Linear(D, v_dim), nn.LayerNorm(v_dim), nn.GELU())
         self.role_to_t1 = nn.Sequential(nn.Linear(role_dim, v_dim), nn.LayerNorm(v_dim), nn.GELU())
 
@@ -1277,7 +1567,14 @@ class XDataUnifiedModelV11Fast(nn.Module):
             )
             self.span_ctx_gate = nn.Parameter(torch.tensor(0.0))
             if c.span_refiner_mode == 'hybrid_conv_attn':
-                self.span_refiner = HybridSpanRefinerV11(D, role_dim, d_mid=int(c.span_refiner_dim))
+                skip_dim = D if (c.span_skip_layer is not None and 1 <= int(c.span_skip_layer) < self.num_layers) else None
+                self.span_refiner = HybridSpanRefinerV11(
+                    D,
+                    role_dim,
+                    d_mid=int(c.span_refiner_dim),
+                    use_rope=bool(c.span_refiner_rope),
+                    mid_skip_dim=skip_dim,
+                )
                 self.span_zone_head = LatentZoneSalienceHead(hidden_size=D, num_zones=NUM_LATENT_ZONES)
             else:
                 self.span_refiner = None
@@ -1287,13 +1584,23 @@ class XDataUnifiedModelV11Fast(nn.Module):
             self.span_zone_head = None
 
         if self.enable_quality_flag:
+            qf_s_dim = 8 if c.qf_duty_cos_features else 6
             self.qf_proj = nn.Sequential(nn.Linear(D, 128), nn.LayerNorm(128))
-            self.qf_scalar_mlp = nn.Sequential(nn.Linear(6, 32), nn.LayerNorm(32), nn.GELU())
+            self.qf_scalar_mlp = nn.Sequential(nn.Linear(qf_s_dim, 32), nn.LayerNorm(32), nn.GELU())
             self.quality_flag_head = _MLPHead(128 * 4 + 32, 192, len(QUALITY_FLAG_LABELS), dropout=0.25, multi_sample_dropout=c.multi_sample_dropout)
-            self.qf_scalar_skip = nn.Linear(6, len(QUALITY_FLAG_LABELS))
+            self.qf_scalar_skip = nn.Linear(qf_s_dim, len(QUALITY_FLAG_LABELS))
 
         if c.enable_ffn_qat:
-            attach_v11_ffn_qat(self, clip_val=float(c.ffn_outlier_clip_val or 6.0), qat_enabled=True)
+            attach_v11_ffn_qat(
+                self,
+                clip_val=float(c.ffn_outlier_clip_val or 6.0),
+                qat_enabled=True,
+                keep_clip_on_export=bool(c.ffn_keep_clip_on_export),
+                skip_last_n_layers=int(c.fp32_last_n_ffn_output),
+                skip_ffn_layers=c.fp32_ffn_output_layers,
+                wrap_attn_output=bool(c.wrap_attn_output_qat),
+                skip_attn_output_layers=c.fp32_attn_output_layers,
+            )
 
     def encode_meta(self, input_ids: torch.Tensor, attention_mask: torch.Tensor) -> torch.Tensor:
         if self.meta_encoder is None:
@@ -1308,15 +1615,25 @@ class XDataUnifiedModelV11Fast(nn.Module):
         start_layer: int,
         end_layer: int,
         soft_tok_keep_prob: torch.Tensor | None = None,
-    ) -> torch.Tensor:
+        capture_after_layer: int | None = None,
+        collect_hidden: dict[int, torch.Tensor] | None = None,
+        collect_indices: set[int] | None = None,
+    ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor | None]:
         ext_mask = (1.0 - (attention_mask > 0).float()[:, None, None, :]) * (-1e4)
         if soft_tok_keep_prob is not None:
             # Differentiable key attention damping proportional to log(keep_prob)
             ext_mask = ext_mask + torch.log(soft_tok_keep_prob.float().clamp(min=1e-4))[:, None, None, :]
         cur = h
+        captured: torch.Tensor | None = None
         for idx in range(start_layer, end_layer):
             layer_out = self.encoder.encoder.layer[idx](cur, attention_mask=ext_mask)
             cur = layer_out[0] if isinstance(layer_out, tuple) else layer_out
+            if collect_hidden is not None and (collect_indices is None or idx in collect_indices):
+                collect_hidden[idx] = cur
+            if capture_after_layer is not None and (idx + 1) == int(capture_after_layer):
+                captured = cur
+        if capture_after_layer is not None:
+            return cur, captured
         return cur
 
     def forward_early(
@@ -1390,20 +1707,42 @@ class XDataUnifiedModelV11Fast(nn.Module):
         early_title_sum: torch.Tensor | None = None,
         soft_tok_keep_prob: torch.Tensor | None = None,
         freeze_backbone_no_grad: bool = False,
+        collect_layer_indices: tuple[int, ...] | None = None,
+        early_layer_hidden: dict[int, torch.Tensor] | None = None,
     ) -> dict[str, torch.Tensor]:
         """Run deep layers `[split_layer .. L-1]` + CrossChunk + all Multi-Task Heads."""
         B = has_title.shape[0]
         N_win, L_k, D = h_early_kept.shape
         doc_oh = _doc_onehot(doc_ids, B)  # [N_win, B]
 
+        span_skip_l = self.cfg.span_skip_layer
+        h_mid: torch.Tensor | None = None
+        layer_hidden: dict[int, torch.Tensor] | None = dict(early_layer_hidden or {}) if collect_layer_indices else None
+        collect_idx_set = set(int(i) for i in collect_layer_indices) if collect_layer_indices else None
         with torch.set_grad_enabled(torch.is_grad_enabled() and not freeze_backbone_no_grad):
-            h_local = self._run_encoder_layers(
-                h_early_kept,
-                attention_mask,
-                start_layer=self.split_layer,
-                end_layer=self.num_layers,
-                soft_tok_keep_prob=soft_tok_keep_prob,
-            )
+            if span_skip_l is not None and self.split_layer < int(span_skip_l) < self.num_layers:
+                h_local, h_mid = self._run_encoder_layers(
+                    h_early_kept,
+                    attention_mask,
+                    start_layer=self.split_layer,
+                    end_layer=self.num_layers,
+                    soft_tok_keep_prob=soft_tok_keep_prob,
+                    capture_after_layer=int(span_skip_l),
+                    collect_hidden=layer_hidden,
+                    collect_indices=collect_idx_set,
+                )
+            else:
+                if span_skip_l is not None and int(span_skip_l) == self.split_layer:
+                    h_mid = h_early_kept
+                h_local = self._run_encoder_layers(
+                    h_early_kept,
+                    attention_mask,
+                    start_layer=self.split_layer,
+                    end_layer=self.num_layers,
+                    soft_tok_keep_prob=soft_tok_keep_prob,
+                    collect_hidden=layer_hidden,
+                    collect_indices=collect_idx_set,
+                )
             h_fused = self.cross_chunk(h_local, attention_mask, doc_ids, win_pos_ids)
             zone_logits = self.zone_head(h_fused)
 
@@ -1543,7 +1882,12 @@ class XDataUnifiedModelV11Fast(nn.Module):
                 zp_det = zp.detach()
                 duty_req_frac = torch.matmul(doc_oh.t(), ((zp_det[..., 2] + zp_det[..., 3]) * b_mask).sum(dim=1, keepdim=True)) / b_den_doc
                 noise_frac = torch.matmul(doc_oh.t(), ((zp_det[..., 0] + zp_det[..., 1]) * b_mask).sum(dim=1, keepdim=True)) / b_den_doc
-                scalars = torch.cat([cos_tb, ht_b, n_b_log, n_t_log, duty_req_frac, noise_frac], dim=-1)
+                if self.cfg.qf_duty_cos_features:
+                    cos_t_duties = F.cosine_similarity(v_t, v_duties, dim=-1, eps=1e-6).unsqueeze(-1) * ht_b
+                    cos_t_req = F.cosine_similarity(v_t, v_req, dim=-1, eps=1e-6).unsqueeze(-1) * ht_b
+                    scalars = torch.cat([cos_tb, ht_b, n_b_log, n_t_log, duty_req_frac, noise_frac, cos_t_duties, cos_t_req], dim=-1)
+                else:
+                    scalars = torch.cat([cos_tb, ht_b, n_b_log, n_t_log, duty_req_frac, noise_frac], dim=-1)
                 u_t = self.qf_proj(F.normalize(v_t, p=2, dim=-1, eps=1e-6) * ht_b)
                 u_b = self.qf_proj(F.normalize(v_b, p=2, dim=-1, eps=1e-6))
                 qf_logits = self.quality_flag_head(torch.cat([u_t, u_b, u_t * u_b, (u_t - u_b).abs(), self.qf_scalar_mlp(scalars)], dim=-1)) + self.qf_scalar_skip(scalars)
@@ -1567,7 +1911,7 @@ class XDataUnifiedModelV11Fast(nn.Module):
         if self.use_cross_cond and self.span_refiner is not None:
             z_win = torch.matmul(doc_oh, z_role_out.detach())  # [N_win, role_dim]
             z_exp = z_win.unsqueeze(1).expand(-1, L_k, -1)
-            h_span = hf + self.span_refiner(hf, z_exp, attention_mask)
+            h_span = hf + self.span_refiner(hf, z_exp, attention_mask, h_mid=h_mid)
             span_zone_logits = self.span_zone_head(h_span) if self.span_zone_head is not None else zone_logits
         elif self.use_cross_cond:
             z_win = torch.matmul(doc_oh, z_role_out.detach())  # [N_win, role_dim]
@@ -1584,7 +1928,7 @@ class XDataUnifiedModelV11Fast(nn.Module):
             h_span, attn_flat, body_flat, span_zone_logits.float(),
         )
 
-        return {
+        res = {
             'l2_logits': l2_logits,
             'l1_logits': l1_logits,
             'cos_l2': cos_l2,
@@ -1600,10 +1944,14 @@ class XDataUnifiedModelV11Fast(nn.Module):
             'hybrid_logit': hybrid_logit,
             'zone_logits': span_zone_logits,
             'bio_logits': bio_logits,
+            'h_fused': hf,
             'h_out': h_span,
             'banded_span_scores': banded_scores,
             'valid_band': valid_band,
         }
+        if layer_hidden is not None:
+            res['layer_hidden_states'] = layer_hidden
+        return res
 
     def forward(
         self,
@@ -1628,6 +1976,7 @@ class XDataUnifiedModelV11Fast(nn.Module):
         threshold: float | None = None,
         min_keep_ratio: float | None = None,
         freeze_backbone_no_grad: bool = False,
+        collect_layer_indices: tuple[int, ...] | None = None,
     ) -> dict[str, torch.Tensor]:
         """Full E2E V11 forward pass supporting `prune_mode in ('none', 'soft', 'ste', 'hard_compact')`."""
         grad_enc = torch.is_grad_enabled() and not freeze_backbone_no_grad
@@ -1639,9 +1988,18 @@ class XDataUnifiedModelV11Fast(nn.Module):
                     v_ind_raw = self.encode_meta(ind_input_ids, ind_attention_mask)
 
         if not self.enable_early_gate or prune_mode == 'none':
+            early_hidden: dict[int, torch.Tensor] | None = {} if collect_layer_indices else None
+            collect_idx_set = set(int(i) for i in collect_layer_indices) if collect_layer_indices else None
             with torch.set_grad_enabled(grad_enc):
                 h0 = self.encoder.embeddings(input_ids=input_ids)
-                h_early = self._run_encoder_layers(h0, attention_mask, start_layer=0, end_layer=self.split_layer)
+                h_early = self._run_encoder_layers(
+                    h0,
+                    attention_mask,
+                    start_layer=0,
+                    end_layer=self.split_layer,
+                    collect_hidden=early_hidden,
+                    collect_indices=collect_idx_set,
+                )
             out = self.forward_deep_and_heads(
                 h_early,
                 attention_mask,
@@ -1655,6 +2013,8 @@ class XDataUnifiedModelV11Fast(nn.Module):
                 has_co=has_co,
                 has_ind_raw=has_ind_raw,
                 freeze_backbone_no_grad=freeze_backbone_no_grad,
+                collect_layer_indices=collect_layer_indices,
+                early_layer_hidden=early_hidden,
             )
             if self.use_company_meta:
                 if v_co is not None:
@@ -1739,12 +2099,59 @@ class XDataUnifiedModelV11Fast(nn.Module):
         return out
 
 
+def init_meta_embeddings_from_backbone_svd(
+    student: 'XDataUnifiedModelV11Fast',
+    *,
+    pad_token_id: int = 1,
+    target_std: float | None = None,
+) -> dict[str, float]:
+    """Initialize `LightweightMetaEncoder` word embeddings via truncated PCA/SVD of the pretrained backbone embeddings."""
+    if student.meta_encoder is None:
+        return {}
+    src_w = student.encoder.embeddings.word_embeddings.weight.detach().float()
+    dst_emb = student.meta_encoder.encoder.embeddings.word_embeddings.weight
+    if src_w.shape[0] != dst_emb.shape[0]:
+        return {}
+    meta_dim = int(dst_emb.shape[1])
+    src_dim = int(src_w.shape[1])
+    if meta_dim > src_dim:
+        return {}
+    with torch.no_grad():
+        mean_vec = src_w.mean(dim=0, keepdim=True)
+        centered = src_w - mean_vec
+        # Deterministic low-rank PCA/SVD on CPU float32
+        work = centered.cpu()
+        orig_std = float(dst_emb.detach().float().std().item())
+        if meta_dim == src_dim:
+            proj = work
+            var_explained = 1.0
+        else:
+            q = min(meta_dim, min(work.shape[0], work.shape[1]))
+            _, s_vals, v_mat = torch.pca_lowrank(work, q=q, center=False, niter=4)
+            proj = torch.matmul(work, v_mat[:, :meta_dim])
+            total_var = float((work ** 2).sum().item())
+            kept_var = float((s_vals[:meta_dim] ** 2).sum().item())
+            var_explained = kept_var / max(1e-12, total_var)
+        cur_std = float(proj.std().item())
+        scale_to = float(target_std) if target_std is not None else max(0.02, min(0.05, orig_std if orig_std > 1e-4 else 0.02))
+        if cur_std > 1e-8:
+            proj = proj * (scale_to / cur_std)
+        if 0 <= int(pad_token_id) < proj.shape[0]:
+            proj[int(pad_token_id)].zero_()
+        dst_emb.copy_(proj.to(device=dst_emb.device, dtype=dst_emb.dtype))
+    return {
+        'meta_svd_var_explained': round(float(var_explained), 4),
+        'meta_svd_std': round(float(dst_emb.detach().float().std().item()), 5),
+    }
+
+
 __all__ = [
     'EarlyZoneGate',
     'HybridSpanRefinerV11',
     'LightweightMetaEncoder',
     'MetaEmbeddingCache',
     'OutlierClippedQATLinear',
+    'PerTaskMultiQueryAttnPool',
     'RotaryCrossChunkFusionV11',
     'SharedMultiQueryAttnPool',
     'V11ModelConfig',
@@ -1755,6 +2162,7 @@ __all__ = [
     'compute_speculative_gate_loss',
     'compute_v11_distillation_loss',
     'fold_v11_qat_for_export',
+    'init_meta_embeddings_from_backbone_svd',
     'init_v11_student_from_teacher',
     'set_v11_qat_mode',
 ]

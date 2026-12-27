@@ -19,12 +19,13 @@ from tokenizers import Tokenizer
 import torch
 
 _CHAR_COVERAGE_SCRIPTS = (
-    # ASCII printable + CJK Unified + Bopomofo/Punct + Hiragana/Katakana + Vietnamese/Latin-ext
+    # ASCII printable + CJK Unified + Bopomofo/Punct + Hiragana/Katakana + Vietnamese/Latin-ext + Thai
     lambda cp: 0x20 <= cp <= 0x7E,
     lambda cp: 0x4E00 <= cp <= 0x9FFF,
     lambda cp: 0x3000 <= cp <= 0x30FF,
     lambda cp: 0x00C0 <= cp <= 0x024F,
     lambda cp: 0x1E00 <= cp <= 0x1EFF,
+    lambda cp: 0x0E00 <= cp <= 0x0E7F,
 )
 
 

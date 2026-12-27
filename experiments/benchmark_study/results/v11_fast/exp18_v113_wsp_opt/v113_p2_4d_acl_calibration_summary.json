@@ -1,0 +1,84 @@
+{
+  "bundle_dir": "v113_phase2_onnx_bundle",
+  "version": "v113_p2_4d",
+  "arch_variant": "xdata_v11_fast",
+  "excluded_non_skills_count": 983,
+  "positive_skills_pruned_count": 80,
+  "n_dev_rows": 1178,
+  "n_dev_in_tax": 1086,
+  "n_dev_oot": 92,
+  "dev_l2_acc": 0.8278,
+  "span_parity_cat_max_abs_diff": 5e-06,
+  "span_parity_assert_max_abs_diff": 2.2e-06,
+  "total_bundle_mb": 183.03,
+  "elapsed_sec": 91.98,
+  "tier1_dev_calibration": {
+    "t1": 1.1565,
+    "t2": 0.9651,
+    "alpha": 0.0013,
+    "ai_bias": [
+      0.0,
+      -0.5,
+      0.25,
+      -0.75
+    ],
+    "ai_dev_mf1_raw": 0.76,
+    "ai_dev_mf1_cal": 0.8381,
+    "ai_dev_hn_fpr": 0.0769,
+    "ai_dev_n_hn": 65,
+    "mgr_bias": [
+      0.0,
+      -0.5,
+      1.25
+    ],
+    "mgr_dev_mf1_raw": 0.6306,
+    "mgr_dev_mf1_cal": 0.7165,
+    "qf_mismatch_min": 0.35,
+    "qf_non_jd_min": 0.45,
+    "hybrid_gate_thr": 0.575,
+    "hybrid_dev_f1": 0.5693,
+    "sen_has_thr": 0.575,
+    "sen_dev_mf1": 0.6913,
+    "osr_4d_dev_auroc": 0.9542,
+    "osr_7d_dev_auroc": null,
+    "osr_selected_dim": 4,
+    "osr_pmi_n_skills": 0
+  },
+  "acl_calibration_file": "acl_calibration.npz",
+  "conformal": {
+    "alpha_default": 0.08,
+    "n_cal": 1086,
+    "quantiles": {
+      "0.05": 0.959821,
+      "0.08": 0.914137,
+      "0.1": 0.863577,
+      "0.12": 0.806565
+    }
+  },
+  "osr_calibration": {
+    "thr_95ret": 0.388635,
+    "thr_90ret": -0.1966,
+    "dev_auroc": 0.9542,
+    "n_dev_oot": 92,
+    "feature_names": [
+      "mahalanobis",
+      "energy",
+      "spherical_oot_margin",
+      "p_oot"
+    ],
+    "calibration_method": "oof_cv",
+    "oof_folds": 5,
+    "coef_nonnegative": true,
+    "collapsed_oot_proto_indices": [
+      2,
+      7,
+      13,
+      23
+    ]
+  },
+  "multiview_calibration": {
+    "ind_l1_conflict_thr": 0.05,
+    "num_industries": 18,
+    "num_l1": 16
+  }
+}

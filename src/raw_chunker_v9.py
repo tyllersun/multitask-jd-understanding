@@ -38,6 +38,35 @@ _LOW_SALIENCE_RE = re.compile(
     r'法定項目|其他福利|企業文化|公司願景|about us|company overview|benefits|perks|equal opportunity|how to apply|contact us)',
     re.I,
 )
+_HTML_BLOCK_TAG_RE = re.compile(
+    r'(?:<br(?:\s[^<>]*|/)?>|</(?:p|div|gdiv|li|h[1-6]|tr|blockquote|pre|section|article|header|footer|dt|dd)>)',
+    re.I,
+)
+_HTML_TAG_RE = re.compile(
+    r'</?(?:br|p|li|ul|ol|div|gdiv|span|strong|b|i|em|u|h[1-6]|a|hr|blockquote|pre|code|font|small|sub|sup|'
+    r'table|thead|tbody|tr|td|th|section|article|header|footer|dl|dt|dd|meta|img)(?:\s[^<>]*|/)?>',
+    re.I,
+)
+_HTML_SPACE_ENTITY_RE = re.compile(r'&(?:nbsp|bull|middot|zwj|zwnj|ensp|emsp|thinsp);', re.I)
+_LINKEDIN_SHOW_MORE_LESS_RE = re.compile(r'(?:(?:(?<=\s)|^)(?:Show\s+more|Show\s+less)\s*)+$', re.I)
+
+
+def _mask_with_spaces(match: re.Match[str]) -> str:
+    return ' ' * (match.end() - match.start())
+
+
+def _mask_block_with_newline(match: re.Match[str]) -> str:
+    return '\n' + ' ' * (match.end() - match.start() - 1)
+
+
+def sanitize_raw_body_preserve_offsets(body: str | None) -> str:
+    """Mask HTML tags, spacing entities, and trailing LinkedIn controls preserving offsets and block newlines."""
+    if not body:
+        return ''
+    masked = _HTML_BLOCK_TAG_RE.sub(_mask_block_with_newline, body)
+    masked = _HTML_TAG_RE.sub(_mask_with_spaces, masked)
+    masked = _HTML_SPACE_ENTITY_RE.sub(_mask_with_spaces, masked)
+    return _LINKEDIN_SHOW_MORE_LESS_RE.sub(_mask_with_spaces, masked)
 
 
 def _score_segment_salience(text: str) -> float:
@@ -152,7 +181,7 @@ def pack_raw_job_windows_v9(
     overlap_chars: int = WINDOW_OVERLAP_CHARS_V9,
 ) -> dict:
     """Pack raw title + body using V9 Salience-Pruned Dynamic-K overlapping windows with exact raw_body offsets."""
-    raw_body = body or ''
+    raw_body = sanitize_raw_body_preserve_offsets(body)
     body_len = len(raw_body)
     prefix, prefix_len, title_start, title_end, has_title = _prefix_for_title(title)
     if body_len == 0:
@@ -202,7 +231,7 @@ def pack_raw_jobs_batch_v9(
 
     for r_idx, r in enumerate(rows):
         title = r.get('title')
-        raw_body = r.get('body') or ''
+        raw_body = sanitize_raw_body_preserve_offsets(r.get('body'))
         body_len = len(raw_body)
         prefix, prefix_len, title_start, title_end, has_title = _prefix_for_title(title)
         if body_len == 0:

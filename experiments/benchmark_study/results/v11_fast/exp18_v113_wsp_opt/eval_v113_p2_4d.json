@@ -1,0 +1,230 @@
+{
+  "tag": "v113_p2_4d",
+  "bundle_dir": "/Users/tyllersun/Desktop/xhange/outputs/v113_phase2_onnx_bundle",
+  "bundle_mb": 183.03,
+  "load_sec": 0.764,
+  "meta_dim": 256,
+  "osr_dim": 4,
+  "excluded_non_skills_n": 983,
+  "golden_300": {
+    "n_rows": 300,
+    "l2_acc": 0.7629,
+    "l2_mf1": 0.7883,
+    "l1_acc": 0.8488,
+    "ece": 0.066,
+    "osr": {
+      "n_in": 291,
+      "n_oot": 9,
+      "auroc": 0.9549,
+      "rec_at_95ret": 0.7778
+    },
+    "biz_metrics": {
+      "clear_l2_acc": 0.7629,
+      "clear_n": 291,
+      "hybrid_l2_acc": null,
+      "hybrid_n": 0,
+      "conf70_cov": 0.701,
+      "conf70_l2_acc": 0.9216
+    },
+    "skills": {
+      "n_gold": 2244,
+      "n_pred": 2121,
+      "strict_p": 0.6275,
+      "strict_r": 0.5931,
+      "strict_f1": 0.6099,
+      "relaxed_p": 0.6907,
+      "relaxed_r": 0.6529,
+      "relaxed_f1": 0.6712,
+      "canonical_f1": 0.6127,
+      "cat_acc_matched": 0.8573,
+      "asrt_matched_n": 1331,
+      "asrt_acc": 0.9098,
+      "asrt_mf1": 0.8598,
+      "asrt_recall": {
+        "required": 0.9206,
+        "preferred": 0.6863,
+        "mentioned": 0.9493
+      },
+      "asrt_conf_top": {
+        "mentioned->mentioned": 712,
+        "required->required": 394,
+        "preferred->preferred": 105,
+        "preferred->required": 39,
+        "mentioned->required": 30,
+        "required->preferred": 19,
+        "required->mentioned": 15,
+        "preferred->mentioned": 9,
+        "mentioned->preferred": 8
+      },
+      "ex_w7_99_fp": 82,
+      "ex_all_983_fp": 125
+    }
+  },
+  "tier1_test": {
+    "n_rows": 1633,
+    "l2_acc": 0.8033,
+    "l2_mf1": 0.7963,
+    "l1_acc": 0.8654,
+    "ece": 0.0283,
+    "osr": {
+      "n_in": 1612,
+      "n_oot": 21,
+      "auroc": 0.948,
+      "rec_at_95ret": 0.619
+    },
+    "biz_metrics": {
+      "clear_l2_acc": 0.8762,
+      "clear_n": 1179,
+      "hybrid_l2_acc": 0.6051,
+      "hybrid_n": 433,
+      "conf70_cov": 0.6998,
+      "conf70_l2_acc": 0.9495
+    },
+    "tier1": {
+      "industry_mf1": 0.5983,
+      "industry_text_only_mf1": 0.5482,
+      "seniority_mf1": 0.7,
+      "manager_mf1": 0.6893,
+      "ai_mf1": 0.778,
+      "ai_hn_fpr": 0.0455,
+      "ai_hn_n": 110,
+      "hybrid_p": 0.524,
+      "hybrid_r": 0.7298,
+      "hybrid_f1": 0.61,
+      "biz_metrics": {
+        "seniority_within1_acc": 0.7604,
+        "manager_binary_p": 0.5868,
+        "manager_binary_r": 0.582,
+        "manager_binary_f1": 0.5844,
+        "joint_role_set_f1": 0.7615
+      }
+    }
+  },
+  "v5_new12_test": {
+    "n_rows": 648,
+    "l2_acc": 0.6854,
+    "l2_mf1": 0.5294,
+    "l1_acc": 0.7993,
+    "ece": 0.0494,
+    "osr": {
+      "n_in": 588,
+      "n_oot": 60,
+      "auroc": 0.9818,
+      "rec_at_95ret": 0.9333
+    },
+    "biz_metrics": {
+      "clear_l2_acc": 0.6962,
+      "clear_n": 553,
+      "hybrid_l2_acc": 0.5143,
+      "hybrid_n": 35,
+      "conf70_cov": 0.7007,
+      "conf70_l2_acc": 0.8374
+    }
+  },
+  "sea_eval": {
+    "n_rows": 70,
+    "l2_acc": 0.6957,
+    "l2_mf1": 0.6605,
+    "l1_acc": 0.7536,
+    "ece": 0.1401,
+    "osr": {
+      "n_in": 69,
+      "n_oot": 1,
+      "auroc": 0.971,
+      "rec_at_95ret": 1.0
+    },
+    "biz_metrics": {
+      "clear_l2_acc": 0.75,
+      "clear_n": 40,
+      "hybrid_l2_acc": 0.6207,
+      "hybrid_n": 29,
+      "conf70_cov": 0.6957,
+      "conf70_l2_acc": 0.8333
+    },
+    "tier1": {
+      "industry_mf1": 0.7309,
+      "industry_text_only_mf1": null,
+      "seniority_mf1": 0.6992,
+      "manager_mf1": 0.4892,
+      "ai_mf1": 0.9,
+      "ai_hn_fpr": null,
+      "ai_hn_n": 0,
+      "hybrid_p": 0.8333,
+      "hybrid_r": 0.3448,
+      "hybrid_f1": 0.4878,
+      "biz_metrics": {
+        "seniority_within1_acc": 0.6538,
+        "manager_binary_p": 1.0,
+        "manager_binary_r": 0.1429,
+        "manager_binary_f1": 0.25,
+        "joint_role_set_f1": 0.6257
+      }
+    },
+    "skills": {
+      "n_gold": 273,
+      "n_pred": 197,
+      "strict_p": 0.7005,
+      "strict_r": 0.5055,
+      "strict_f1": 0.5872,
+      "relaxed_p": 0.7411,
+      "relaxed_r": 0.5348,
+      "relaxed_f1": 0.6213,
+      "canonical_f1": 0.5885,
+      "cat_acc_matched": 0.058,
+      "asrt_matched_n": 138,
+      "asrt_acc": 0.1377,
+      "asrt_mf1": 0.13,
+      "asrt_recall": {
+        "required": 0.1185,
+        "preferred": null,
+        "mentioned": 1.0
+      },
+      "asrt_conf_top": {
+        "required->mentioned": 119,
+        "required->required": 16,
+        "mentioned->mentioned": 3
+      },
+      "ex_w7_99_fp": 2,
+      "ex_all_983_fp": 3
+    }
+  },
+  "qf_eval": {
+    "clean_n": 1633,
+    "flagged_n": 20,
+    "auroc": 0.8952,
+    "recall_at_fpr_2pct": 0.65,
+    "clean_quarantine_rate": 0.0037,
+    "flagged_quarantine_rate": 0.1,
+    "short_empty_false_quarantine": 0
+  },
+  "tail_role_recalls": {
+    "general_affairs_secretary": {
+      "n": 40,
+      "recall": 0.375
+    },
+    "real_estate_land_developer": {
+      "n": 40,
+      "recall": 0.475
+    },
+    "financial_services_broker": {
+      "n": 35,
+      "recall": 0.4286
+    },
+    "insurance_underwriting_claims": {
+      "n": 13,
+      "recall": 0.7692
+    },
+    "optometrist": {
+      "n": 30,
+      "recall": 0.9667
+    },
+    "aesthetic_fitness_consultant": {
+      "n": 35,
+      "recall": 0.8286
+    },
+    "qa_engineer": {
+      "n": 9,
+      "recall": 0.6667
+    }
+  }
+}

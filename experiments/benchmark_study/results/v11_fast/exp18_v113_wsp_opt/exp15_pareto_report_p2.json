@@ -1,0 +1,169 @@
+{
+  "mode": "train",
+  "device": "cuda",
+  "amp_enabled": true,
+  "train_rows": 145330,
+  "golden_rows": 300,
+  "teacher_loaded": true,
+  "arms": {
+    "arm7_v113_8l_wsp_opt": {
+      "opt_steps": 2500,
+      "elapsed_sec": 3088.5,
+      "meta_pre_distill": {},
+      "last_gate_telemetry": {},
+      "tier1_eval": {
+        "n_rows": 1200.0,
+        "l2_acc": 0.8395,
+        "l2_macro_f1": 0.6968,
+        "industry_mf1": 0.5946,
+        "seniority_mf1": 0.7904,
+        "manager_mf1": 0.6188,
+        "ai_mf1": 0.7709,
+        "qf_mf1": 0.4998,
+        "skill_p": 0.5749,
+        "skill_r": 0.6032,
+        "skill_f1": 0.5887,
+        "skill_r_m050": 0.7317,
+        "skill_f1_m050": 0.5565,
+        "skill_r_m100": 0.7917,
+        "skill_f1_m100": 0.5049,
+        "skill_neg_leak": 1.0,
+        "bs_max_med": 1.823
+      },
+      "v5_new12_eval": {
+        "n_rows": 648.0,
+        "l2_acc": 0.7466,
+        "l2_macro_f1": 0.4948,
+        "industry_mf1": 0.8407,
+        "seniority_mf1": 0.8173,
+        "manager_mf1": 0.7662,
+        "ai_mf1": 0.4639,
+        "qf_mf1": 1.0,
+        "skill_p": 0.5157,
+        "skill_r": 0.2886,
+        "skill_f1": 0.3701,
+        "skill_r_m050": 0.5301,
+        "skill_f1_m050": 0.4592,
+        "skill_r_m100": 0.6057,
+        "skill_f1_m100": 0.436,
+        "skill_neg_leak": 0.0,
+        "bs_max_med": 0.641
+      },
+      "sea_eval": {
+        "n_rows": 70.0,
+        "l2_acc": 0.7101,
+        "l2_macro_f1": 0.531,
+        "industry_mf1": 0.7241,
+        "seniority_mf1": 0.3986,
+        "manager_mf1": 0.5175,
+        "ai_mf1": 0.6,
+        "qf_mf1": 1.0,
+        "skill_p": 0.6101,
+        "skill_r": 0.4872,
+        "skill_f1": 0.5418,
+        "skill_r_m050": 0.5824,
+        "skill_f1_m050": 0.5658,
+        "skill_r_m100": 0.6777,
+        "skill_f1_m100": 0.5182,
+        "skill_neg_leak": 0.0,
+        "bs_max_med": 0.656
+      },
+      "golden_eval": {
+        "n_rows": 300.0,
+        "golden_l2_acc": 0.7904,
+        "golden_oot_recall": 0.3333,
+        "skill_p": 0.6388,
+        "skill_r": 0.5455,
+        "skill_f1": 0.5885,
+        "skill_r_m050": 0.7045,
+        "skill_f1_m050": 0.5921,
+        "skill_r_m100": 0.7785,
+        "skill_f1_m100": 0.5415,
+        "skill_neg_leak": 2.0,
+        "bs_max_med": 1.323
+      },
+      "qf_eval": {
+        "clean_n": 1200.0,
+        "flagged_n": 20.0,
+        "real_auroc": 0.9178,
+        "real_recall_at_fpr_2pct": 0.7
+      },
+      "gate_sweep": {},
+      "onnx_manifest": {
+        "xdata_v11_meta_encoder": {
+          "fp32_stats": {
+            "file": "xdata_v11_meta_encoder_fp32.onnx",
+            "size_mb": 19.92,
+            "fp32_encoder_linear_matmuls": 12,
+            "int8_encoder_linear_matmuls": 0,
+            "fp32_other_matmuls": 4,
+            "max_copies_per_layer_query": 1,
+            "duplicate_encoder_copies": 0
+          },
+          "int8_path": "/kaggle/working/v113_p2/arm7_v113_8l_wsp_opt/onnx_bundle/xdata_v11_meta_encoder_int8.onnx",
+          "quant_summary": {
+            "total_matmul_gemm": 16,
+            "quantized_encoder_nodes": 16,
+            "excluded_fp32_nodes": 0,
+            "ffn_out_nodes": 2,
+            "fp32_last_ffn_nodes": 0,
+            "fp32_attn_out_nodes": 0,
+            "quantize_ffn_output": true,
+            "fp32_last_n_ffn_output": 0,
+            "fp32_ffn_output_layers": [],
+            "fp32_attn_output_layers": []
+          },
+          "int8_stats": {
+            "file": "xdata_v11_meta_encoder_int8.onnx",
+            "size_mb": 16.23,
+            "fp32_encoder_linear_matmuls": 0,
+            "int8_encoder_linear_matmuls": 12,
+            "fp32_other_matmuls": 4,
+            "max_copies_per_layer_query": 1,
+            "duplicate_encoder_copies": 0
+          }
+        },
+        "xdata_v11_main": {
+          "fp32_stats": {
+            "file": "xdata_v11_main_fp32.onnx",
+            "size_mb": 265.62,
+            "fp32_encoder_linear_matmuls": 48,
+            "int8_encoder_linear_matmuls": 0,
+            "fp32_other_matmuls": 179,
+            "max_copies_per_layer_query": 1,
+            "duplicate_encoder_copies": 0
+          },
+          "int8_path": "/kaggle/working/v113_p2/arm7_v113_8l_wsp_opt/onnx_bundle/xdata_v11_main_int8.onnx",
+          "quant_summary": {
+            "total_matmul_gemm": 227,
+            "quantized_encoder_nodes": 59,
+            "excluded_fp32_nodes": 168,
+            "ffn_out_nodes": 8,
+            "fp32_last_ffn_nodes": 3,
+            "fp32_attn_out_nodes": 2,
+            "quantize_ffn_output": true,
+            "fp32_last_n_ffn_output": 0,
+            "fp32_ffn_output_layers": [
+              4,
+              5,
+              7
+            ],
+            "fp32_attn_output_layers": [
+              4,
+              5
+            ]
+          },
+          "int8_stats": {
+            "file": "xdata_v11_main_int8.onnx",
+            "size_mb": 156.94,
+            "fp32_encoder_linear_matmuls": 5,
+            "int8_encoder_linear_matmuls": 43,
+            "fp32_other_matmuls": 179,
+            "max_copies_per_layer_query": 1,
+            "duplicate_encoder_copies": 0
+          }
+        }
+      }
+    }
+  }
+}

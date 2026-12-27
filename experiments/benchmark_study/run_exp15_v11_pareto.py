@@ -64,6 +64,7 @@ from model_v11_fast import (  # noqa: E402
     attach_v11_ffn_qat,
     compute_speculative_gate_loss,
     compute_v11_distillation_loss,
+    init_meta_embeddings_from_backbone_svd,
     init_v11_student_from_teacher,
     set_v11_qat_mode,
 )
@@ -151,6 +152,31 @@ class Exp15ArmSpec:
     enable_ffn_qat: bool
     quantize_ffn_output: bool
     description: str
+    fp32_last_n_ffn_output: int = 0
+    fp32_ffn_output_layers: tuple[int, ...] = ()
+    fp32_attn_output_layers: tuple[int, ...] = ()
+    wrap_attn_output_qat: bool = False
+    ffn_keep_clip_on_export: bool = False
+    meta_num_layers: int = 2
+    meta_hidden_size: int = 256
+    meta_intermediate_size: int = 512
+    meta_num_heads: int = 4
+    meta_pre_distill_steps: int = 150
+    tier1_pool_mode: str = 'shared'
+    tier1_pool_queries: int = 2
+    query_ortho_weight: float = 0.0
+    span_refiner_mode_override: str | None = None
+    span_refiner_dim_override: int | None = None
+    span_refiner_rope: bool = False
+    span_skip_layer: int | None = None
+    qf_duty_cos_features: bool = False
+    l2_logit_boost: float = 1.0
+    token_hidden_weight: float = 0.0
+    span_hidden_weight: float = 0.0
+    layer_align_pairs: tuple[tuple[int, int], ...] = ()
+    layer_align_weight: float = 0.0
+    l7_var_reg_weight: float = 0.0
+    assertion_class_weights: tuple[float, ...] | None = None
 
 
 EXP15_ARMS: dict[str, Exp15ArmSpec] = {
@@ -231,6 +257,113 @@ EXP15_ARMS: dict[str, Exp15ArmSpec] = {
         enable_ffn_qat=True,
         quantize_ffn_output=True,
         description='8L + FFN 2048 + Outlier-QAT + Scheme A EarlyZoneGate (Layer 2, r=0.45, calibrated pos_weight=2.8)',
+    ),
+    'arm6_v111_8l_ffn2048_planb': Exp15ArmSpec(
+        name='arm6_v111_8l_ffn2048_planb',
+        num_layers=8,
+        intermediate_size=2048,
+        vocab_size=60000,
+        enable_early_gate=False,
+        split_layer=2,
+        target_keep_rate=1.0,
+        gate_pos_weight=1.0,
+        enable_ffn_qat=True,
+        quantize_ffn_output=True,
+        description='V11.1 Plan B: 8L + FFN 2048 + 60K Vocab (Thai) + PerTaskMQPool(3q) + Meta3L384 + Span320(RoPE+L4Skip) + ClippedExport + FP32Last2FFN + 8D QF',
+        fp32_last_n_ffn_output=2,
+        ffn_keep_clip_on_export=True,
+        meta_num_layers=3,
+        meta_hidden_size=384,
+        meta_intermediate_size=1024,
+        meta_num_heads=6,
+        meta_pre_distill_steps=800,
+        tier1_pool_mode='per_task',
+        tier1_pool_queries=3,
+        span_refiner_mode_override='hybrid_conv_attn',
+        span_refiner_dim_override=320,
+        span_refiner_rope=True,
+        span_skip_layer=4,
+        qf_duty_cos_features=True,
+        l2_logit_boost=3.0,
+        token_hidden_weight=1.0,
+        span_hidden_weight=0.5,
+        assertion_class_weights=(1.0, 1.8, 1.3),
+    ),
+    'arm7_v113_8l_wsp_opt': Exp15ArmSpec(
+        name='arm7_v113_8l_wsp_opt',
+        num_layers=8,
+        intermediate_size=2048,
+        vocab_size=60000,
+        enable_early_gate=False,
+        split_layer=2,
+        target_keep_rate=1.0,
+        gate_pos_weight=1.0,
+        enable_ffn_qat=True,
+        quantize_ffn_output=True,
+        description='V11.3 WSP-Opt 8L: FFN2048 + 60K Vocab + FP32 FFN(4,5,7) + FP32 o_proj(4,5) + o_proj QAT + Meta2L256(FFN768) + SpanSkipL3 + MultiLayerAlign(L7->T11) + L7VarReg + QueryOrtho',
+        fp32_last_n_ffn_output=0,
+        fp32_ffn_output_layers=(4, 5, 7),
+        fp32_attn_output_layers=(4, 5),
+        wrap_attn_output_qat=True,
+        ffn_keep_clip_on_export=True,
+        meta_num_layers=2,
+        meta_hidden_size=256,
+        meta_intermediate_size=768,
+        meta_num_heads=4,
+        meta_pre_distill_steps=800,
+        tier1_pool_mode='per_task',
+        tier1_pool_queries=3,
+        query_ortho_weight=0.015,
+        span_refiner_mode_override='hybrid_conv_attn',
+        span_refiner_dim_override=320,
+        span_refiner_rope=True,
+        span_skip_layer=3,
+        qf_duty_cos_features=True,
+        l2_logit_boost=3.0,
+        token_hidden_weight=1.0,
+        span_hidden_weight=0.5,
+        layer_align_pairs=((2, 3), (4, 6), (5, 8), (6, 10), (7, 11)),
+        layer_align_weight=0.45,
+        l7_var_reg_weight=0.05,
+        assertion_class_weights=(1.0, 1.8, 1.3),
+    ),
+    'arm8_v113_7l_wsp_fast': Exp15ArmSpec(
+        name='arm8_v113_7l_wsp_fast',
+        num_layers=7,
+        intermediate_size=2048,
+        vocab_size=60000,
+        enable_early_gate=False,
+        split_layer=2,
+        target_keep_rate=1.0,
+        gate_pos_weight=1.0,
+        enable_ffn_qat=True,
+        quantize_ffn_output=True,
+        description='V11.3 WSP-Fast 7L: Drops redundant L6 + FP32 FFN(4,6) + FP32 o_proj(4) + o_proj QAT + Meta2L256(FFN768) + SpanSkipL3 + MultiLayerAlign(L6->T11) + L7VarReg + QueryOrtho',
+        fp32_last_n_ffn_output=0,
+        fp32_ffn_output_layers=(4, 6),
+        fp32_attn_output_layers=(4,),
+        wrap_attn_output_qat=True,
+        ffn_keep_clip_on_export=True,
+        meta_num_layers=2,
+        meta_hidden_size=256,
+        meta_intermediate_size=768,
+        meta_num_heads=4,
+        meta_pre_distill_steps=800,
+        tier1_pool_mode='per_task',
+        tier1_pool_queries=3,
+        query_ortho_weight=0.015,
+        span_refiner_mode_override='hybrid_conv_attn',
+        span_refiner_dim_override=320,
+        span_refiner_rope=True,
+        span_skip_layer=3,
+        qf_duty_cos_features=True,
+        l2_logit_boost=3.0,
+        token_hidden_weight=1.0,
+        span_hidden_weight=0.5,
+        layer_align_pairs=((1, 2), (3, 5), (4, 7), (5, 9), (6, 11)),
+        layer_align_weight=0.45,
+        l7_var_reg_weight=0.05,
+        assertion_class_weights=(1.0, 1.8, 1.3),
     ),
 }
 
@@ -388,10 +521,14 @@ def run_smoke_mode(out_dir: Path, arms: list[str]) -> dict[str, Any]:
             t0 = time.time()
             s_layers = 1 if spec.num_layers == 6 else (2 if spec.num_layers == 8 else 3)
             s_inter = 160 if spec.intermediate_size == 2048 else 256
+            s_total_layers = max(3 if spec.span_skip_layer is not None else 2, s_layers + (1 if spec.enable_early_gate else 0))
+            s_skip = (2 if s_total_layers >= 3 else None) if spec.span_skip_layer is not None else None
+            s_fp32_ffn = tuple(i for i in spec.fp32_ffn_output_layers if i < s_total_layers)
+            s_fp32_attn = tuple(i for i in spec.fp32_attn_output_layers if i < s_total_layers)
             s_cfg = V11ModelConfig(
                 backbone_from_config=True,
                 vocab_size=256,
-                num_layers=max(2, s_layers + (1 if spec.enable_early_gate else 0)),
+                num_layers=s_total_layers,
                 hidden_size=128,
                 intermediate_size=s_inter,
                 num_attention_heads=4,
@@ -400,10 +537,23 @@ def run_smoke_mode(out_dir: Path, arms: list[str]) -> dict[str, Any]:
                 enable_early_gate=spec.enable_early_gate,
                 early_gate_threshold=0.35,
                 early_gate_min_keep_ratio=0.25,
+                meta_num_layers=spec.meta_num_layers,
                 meta_hidden_size=64,
                 meta_intermediate_size=128,
                 meta_num_heads=4,
+                tier1_pool_mode=spec.tier1_pool_mode,
+                tier1_pool_queries=spec.tier1_pool_queries,
                 enable_ffn_qat=spec.enable_ffn_qat,
+                ffn_keep_clip_on_export=spec.ffn_keep_clip_on_export,
+                fp32_last_n_ffn_output=min(spec.fp32_last_n_ffn_output, max(0, s_total_layers - 1)),
+                fp32_ffn_output_layers=s_fp32_ffn,
+                fp32_attn_output_layers=s_fp32_attn,
+                wrap_attn_output_qat=spec.wrap_attn_output_qat,
+                span_refiner_mode=(spec.span_refiner_mode_override or 'mlp'),
+                span_refiner_dim=64 if spec.span_refiner_mode_override else 256,
+                span_refiner_rope=spec.span_refiner_rope,
+                span_skip_layer=s_skip,
+                qf_duty_cos_features=spec.qf_duty_cos_features,
                 num_l2=16,
                 num_l1=6,
                 role_dim=64,
@@ -411,7 +561,16 @@ def run_smoke_mode(out_dir: Path, arms: list[str]) -> dict[str, Any]:
             student = XDataUnifiedModelV11Fast(s_cfg)
             init_info = init_v11_student_from_teacher(student, teacher)
             if spec.enable_ffn_qat:
-                attach_v11_ffn_qat(student, clip_val=6.0, qat_enabled=True)
+                attach_v11_ffn_qat(
+                    student,
+                    clip_val=6.0,
+                    qat_enabled=True,
+                    keep_clip_on_export=spec.ffn_keep_clip_on_export,
+                    skip_last_n_layers=s_cfg.fp32_last_n_ffn_output,
+                    skip_ffn_layers=s_cfg.fp32_ffn_output_layers,
+                    wrap_attn_output=s_cfg.wrap_attn_output_qat,
+                    skip_attn_output_layers=s_cfg.fp32_attn_output_layers,
+                )
 
             packed = pack_raw_jobs_batch_v11(train_jobs[:4], tok, max_windows=4, max_window_tokens=128)
             batch = collate_active_windows_v11(packed, pad_id=1)
@@ -498,6 +657,9 @@ def run_smoke_mode(out_dir: Path, arms: list[str]) -> dict[str, Any]:
                 bundle_dir,
                 quantize_int8=True,
                 quantize_ffn_output=spec.quantize_ffn_output,
+                fp32_last_n_ffn_output=s_cfg.fp32_last_n_ffn_output,
+                fp32_ffn_output_layers=s_cfg.fp32_ffn_output_layers,
+                fp32_attn_output_layers=s_cfg.fp32_attn_output_layers,
                 keep_fp32=True,
             )
             runner_int8 = V11OnnxRuntimeRunner(bundle_dir, use_int8=True, intra_op_num_threads=2)
@@ -849,6 +1011,7 @@ def _build_banded_span_and_bio_targets_v11(
     seq_len: int,
     *,
     max_width: int = 16,
+    excluded_non_skills: list[str] | None = None,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
     """Build exact V10.1-aligned PU-banded span targets, partial/sparse ignore masks, negated hard-negatives, and BIO labels."""
     n_win = len(raw_offsets_list)
@@ -867,15 +1030,40 @@ def _build_banded_span_and_bio_targets_v11(
         if not wins:
             continue
         is_flagged = row.get('split') == 'flagged_train'
+        is_qf_only = bool(row.get('qf_only_supervise', False))
         has_skills = bool(row.get('skills'))
         is_sparse_pv2 = row.get('dataset_origin') == 'supplement_v2_fresh'
-        if is_flagged or not has_skills or is_sparse_pv2:
+        if is_flagged or is_qf_only or not has_skills or is_sparse_pv2:
             for wi in wins:
                 pu_ign[wi, :, :] = True
             continue
 
         body = row.get('body') or ''
+        body_low = body.lower()
         pos_spans, neg_spans = _extract_all_skill_char_spans(body, row)
+        if excluded_non_skills:
+            neg_set = set(neg_spans)
+            for ex_term in excluded_non_skills:
+                if not ex_term or len(ex_term) < 2:
+                    continue
+                if ex_term.lower() not in body_low:
+                    continue
+                is_ascii_term = all(ord(ch) < 128 for ch in ex_term)
+                if is_ascii_term:
+                    matches = [
+                        (m.start(), m.end())
+                        for m in re.finditer(r'(?<![A-Za-z0-9_])' + re.escape(ex_term) + r'(?![A-Za-z0-9_])', body, re.IGNORECASE)
+                    ][:8]
+                else:
+                    matches = _find_all_char_occurrences(body, body_low, ex_term, limit=8)
+                for sp in matches:
+                    if sp in neg_set:
+                        continue
+                    # Only mark as hard-negative if it does NOT overlap any positive GT skill span in this doc
+                    if any(max(sp[0], ps[0]) < min(sp[1], ps[1]) for ps in pos_spans):
+                        continue
+                    neg_set.add(sp)
+                    neg_spans.append(sp)
         for wi in wins:
             offs = raw_offsets_list[wi]
             valid_toks = [ti for ti, (cs, ce) in enumerate(offs) if ti < seq_len and cs >= 0 and ce > cs]
@@ -1422,12 +1610,36 @@ def _pre_distill_meta_encoder(
     if not uniq:
         return {}
 
-    params = list(student.meta_encoder.parameters()) + list(student.meta_distill_proj.parameters())
-    opt = torch.optim.AdamW(params, lr=1e-3, weight_decay=0.01)
+    emb_params = []
+    enc_proj_params = []
+    for n, p in student.meta_encoder.named_parameters():
+        if 'embeddings.' in n:
+            emb_params.append(p)
+        else:
+            enc_proj_params.append(p)
+    enc_proj_params.extend(student.meta_distill_proj.parameters())
+    params = emb_params + enc_proj_params
+    param_groups = []
+    if emb_params:
+        param_groups.append({'params': emb_params, 'lr': 1.5e-4})
+    if enc_proj_params:
+        param_groups.append({'params': enc_proj_params, 'lr': 6.0e-4})
+    opt = torch.optim.AdamW(param_groups, weight_decay=0.01)
     student.train()
     rng = random.Random(42)
     last_loss = 0.0
     n_steps = min(steps, 5) if len(rows) < 50 else steps
+    warmup_m = max(1, int(0.10 * n_steps))
+
+    def _meta_lr_mult(st: int) -> float:
+        if n_steps <= 1:
+            return 1.0
+        if st < warmup_m:
+            return float(st + 1) / float(warmup_m)
+        prog = min(1.0, float(st - warmup_m) / float(max(1, n_steps - warmup_m)))
+        return 0.05 + 0.95 * 0.5 * (1.0 + math.cos(math.pi * prog))
+
+    sched = torch.optim.lr_scheduler.LambdaLR(opt, lr_lambda=_meta_lr_mult)
     for _ in range(n_steps):
         batch_txt = rng.choices(uniq, k=min(batch_size, len(uniq)))
         t_ids_np, t_att_np = tok_meta_fn(batch_txt, orig_tok, orig_vocab_size)
@@ -1438,13 +1650,43 @@ def _pre_distill_meta_encoder(
             v_t = F.normalize(teacher_model.encode_short_text(t_ids, t_att).float(), p=2, dim=-1)
         v_s = student.encode_meta(s_ids, t_att)
         p_s = F.normalize(student.meta_distill_proj(v_s.float()), p=2, dim=-1)
-        m_loss = (1.0 - (p_s * v_t).sum(dim=-1)).mean() + F.mse_loss(p_s, v_t)
+        cos_loss = (1.0 - (p_s * v_t).sum(dim=-1)).mean()
+        mse_loss = F.mse_loss(p_s, v_t)
+        std_reg = F.relu(0.03 - v_s.float().std(dim=0)).mean() if v_s.shape[0] >= 2 else torch.tensor(0.0, device=device)
+        m_loss = cos_loss + mse_loss + 0.5 * std_reg
         opt.zero_grad()
         m_loss.backward()
         torch.nn.utils.clip_grad_norm_(params, 1.0)
         opt.step()
+        sched.step()
         last_loss = float(m_loss.detach().item())
-    return {'steps': float(n_steps), 'uniq_strings': float(len(uniq)), 'final_loss': round(last_loss, 4)}
+
+    # Anti-collapse sanity check across distinct company/industry strings
+    offdiag_cos_mean = 0.0
+    if len(uniq) >= 4:
+        student.eval()
+        check_txt = uniq[: min(64, len(uniq))]
+        c_ids_np, c_att_np = tok_meta_fn(check_txt, orig_tok, orig_vocab_size)
+        c_ids = torch.tensor(c_ids_np, dtype=torch.long, device=device)
+        c_att = torch.tensor(c_att_np, dtype=torch.long, device=device)
+        sc_ids = old_to_new_t[c_ids] if old_to_new_t is not None else c_ids.clamp(max=int(student.cfg.vocab_size) - 1)
+        with torch.no_grad():
+            vc = F.normalize(student.encode_meta(sc_ids, c_att).float(), p=2, dim=-1)
+            sim = torch.matmul(vc, vc.t())
+            eye = torch.eye(sim.shape[0], device=sim.device, dtype=torch.bool)
+            offdiag_cos_mean = float(sim[~eye].mean().item())
+        student.train()
+    if len(rows) >= 50 and len(uniq) >= 16 and not (offdiag_cos_mean < 0.70 and last_loss < 0.22):
+        raise RuntimeError(
+            f'MetaEncoder pre-distill collapsed or failed to converge! '
+            f'offdiag_cos_mean={offdiag_cos_mean:.4f} (need <0.70), final_loss={last_loss:.4f} (need <0.22)'
+        )
+    return {
+        'steps': float(n_steps),
+        'uniq_strings': float(len(uniq)),
+        'final_loss': round(last_loss, 4),
+        'offdiag_cos_mean': round(offdiag_cos_mean, 4),
+    }
 
 
 def _build_llrd_cosine_optimizer(
@@ -1578,6 +1820,11 @@ def run_train_mode(
     freeze_backbone_for_span: bool = False,
     span_refiner_mode: str = 'mlp',
     span_refiner_dim: int = 256,
+    role_logit_adj_tau: float = 0.0,
+    role_margin_weight: float = 0.0,
+    excluded_non_skills_json: Path | None = None,
+    hybrid_pos_weight: float = 1.35,
+    mask_noisy_wave_tier1: bool = True,
 ) -> dict[str, Any]:
     """Full E2E V11 Stage-1 Distillation + Stage-2 STE/QAT Training + Multi-Split Eval + ONNX Export."""
     if not data_jsonl.is_file():
@@ -1615,8 +1862,15 @@ def run_train_mode(
     all_train_rows = train_rows + flagged_train
     tier1_test = [r for r in rows if r.get('split') == 'tier1_test']
     new12_test = [r for r in rows if r.get('split') == 'v5_new12_test']
+    sea_eval_rows = [r for r in rows if r.get('split') == 'sea_eval']
     dev_rows = [r for r in rows if r.get('split') == 'dev']
     eval_split = tier1_test or dev_rows
+    excluded_non_skills: list[str] = []
+    if excluded_non_skills_json is not None and excluded_non_skills_json.is_file():
+        ex_raw = json.loads(excluded_non_skills_json.read_text(encoding='utf-8'))
+        ex_list = ex_raw.get('excluded_non_skills', []) if isinstance(ex_raw, dict) else (ex_raw if isinstance(ex_raw, list) else [])
+        excluded_non_skills = [str(t).strip() for t in ex_list if str(t).strip()]
+        print(f'[Exp15] Loaded {len(excluded_non_skills)} excluded_non_skills hard-neg terms from {excluded_non_skills_json}', flush=True)
     golden_rows: list[dict] = []
     if golden_jsonl.is_file():
         with golden_jsonl.open('r', encoding='utf-8') as gf:
@@ -1690,18 +1944,42 @@ def run_train_mode(
         device=device,
     )
 
-    # Balanced sampling weights across rare roles, Wave 6, and flagged_train
-    role_counts = Counter(r.get('role_id') for r in train_rows if r.get('role_id') and not r.get('is_oot'))
+    # Balanced sampling weights across rare roles, Wave 6/7, synth QF guards, and flagged_train
+    role_counts = Counter(r.get('role_id') for r in train_rows if r.get('role_id') and not r.get('is_oot') and not r.get('qf_only_supervise', False))
+    l2_total = max(1, sum(role_counts.values()))
+    l2_log_prior_list = [math.log(max(1.0, float(role_counts.get(k, 1))) / float(l2_total)) for k in l2_labels]
+    l2_lp_mean = sum(l2_log_prior_list) / max(1, len(l2_log_prior_list))
+    l2_log_prior_vals = [v - l2_lp_mean for v in l2_log_prior_list] + [0.0] * max(0, num_l2 + 1 - len(l2_log_prior_list))
+    l2_log_prior_vals[num_l2] = 0.0
+    l2_log_prior = torch.tensor(l2_log_prior_vals[:num_l2 + 1], dtype=torch.float32, device=device)
+
     med_role_cnt = float(statistics.median(role_counts.values())) if role_counts else 1.0
     sample_weights: list[float] = []
     for r in all_train_rows:
         if r.get('split') == 'flagged_train':
             w = 4.0
+        elif r.get('qf_only_supervise', False):
+            w = 0.6
         else:
             rc = role_counts.get(r.get('role_id'), 1)
             w = min(4.0, max(0.5, (med_role_cnt / max(1.0, float(rc))) ** 0.5))
-            if r.get('dataset_origin') == 'wave6_v101':
+            origin = r.get('dataset_origin')
+            if origin == 'wave7_v111':
+                w *= 2.0
+            elif origin == 'wave6_v101':
                 w *= 1.4
+            if (
+                r.get('wave8_sen_clean')
+                or r.get('wave8_hyb_clean')
+                or r.get('wave8_role_clean')
+                or r.get('wave9_sen_clean')
+                or r.get('wave9_hyb_clean')
+                or r.get('wave9_role_clean')
+                or r.get('wave9_mgr_clean')
+                or r.get('wave9_ind_clean')
+                or r.get('wave9_qf_clean')
+            ):
+                w *= 1.5
         sample_weights.append(float(w))
 
     for arm_name in arms:
@@ -1749,6 +2027,8 @@ def run_train_mode(
         student_tok = _SimpleHFWrapperTokenizer(tok_path)
         actual_vocab = Tokenizer.from_file(str(tok_path)).get_vocab_size()
 
+        eff_span_mode = spec.span_refiner_mode_override or span_refiner_mode
+        eff_span_dim = int(spec.span_refiner_dim_override) if spec.span_refiner_dim_override is not None else int(span_refiner_dim)
         cfg = V11ModelConfig(
             backbone_from_config=True,
             vocab_size=actual_vocab,
@@ -1758,11 +2038,25 @@ def run_train_mode(
             num_attention_heads=12,
             split_layer=spec.split_layer,
             enable_early_gate=spec.enable_early_gate,
+            meta_num_layers=spec.meta_num_layers,
+            meta_hidden_size=spec.meta_hidden_size,
+            meta_intermediate_size=spec.meta_intermediate_size,
+            meta_num_heads=spec.meta_num_heads,
+            tier1_pool_mode=spec.tier1_pool_mode,
+            tier1_pool_queries=spec.tier1_pool_queries,
             enable_ffn_qat=False,
+            ffn_keep_clip_on_export=spec.ffn_keep_clip_on_export,
+            fp32_last_n_ffn_output=spec.fp32_last_n_ffn_output,
+            fp32_ffn_output_layers=spec.fp32_ffn_output_layers,
+            fp32_attn_output_layers=spec.fp32_attn_output_layers,
+            wrap_attn_output_qat=spec.wrap_attn_output_qat,
             num_l2=num_l2,
             num_l1=num_l1,
-            span_refiner_mode=span_refiner_mode,
-            span_refiner_dim=int(span_refiner_dim),
+            span_refiner_mode=eff_span_mode,
+            span_refiner_dim=eff_span_dim,
+            span_refiner_rope=spec.span_refiner_rope,
+            span_skip_layer=spec.span_skip_layer,
+            qf_duty_cos_features=spec.qf_duty_cos_features,
         )
         student = XDataUnifiedModelV11Fast(cfg).to(device)
         if has_resume:
@@ -1773,13 +2067,31 @@ def run_train_mode(
             r_sd = r_ckpt.get('model_state_dict', r_ckpt)
             is_qat_wrapped = any('.linear.weight' in k for k in r_sd.keys())
             if spec.enable_ffn_qat and is_qat_wrapped:
-                attach_v11_ffn_qat(student, clip_val=6.0, qat_enabled=False)
+                attach_v11_ffn_qat(
+                    student,
+                    clip_val=6.0,
+                    qat_enabled=False,
+                    keep_clip_on_export=spec.ffn_keep_clip_on_export,
+                    skip_last_n_layers=spec.fp32_last_n_ffn_output,
+                    skip_ffn_layers=spec.fp32_ffn_output_layers,
+                    wrap_attn_output=spec.wrap_attn_output_qat,
+                    skip_attn_output_layers=spec.fp32_attn_output_layers,
+                )
                 load_res = student.load_state_dict(r_sd, strict=False)
             else:
                 load_res = student.load_state_dict(r_sd, strict=False)
                 if spec.enable_ffn_qat:
-                    attach_v11_ffn_qat(student, clip_val=6.0, qat_enabled=False)
-            if student.span_zone_head is not None:
+                    attach_v11_ffn_qat(
+                        student,
+                        clip_val=6.0,
+                        qat_enabled=False,
+                        keep_clip_on_export=spec.ffn_keep_clip_on_export,
+                        skip_last_n_layers=spec.fp32_last_n_ffn_output,
+                        skip_ffn_layers=spec.fp32_ffn_output_layers,
+                        wrap_attn_output=spec.wrap_attn_output_qat,
+                        skip_attn_output_layers=spec.fp32_attn_output_layers,
+                    )
+            if student.span_zone_head is not None and not any(k.startswith('span_zone_head.') for k in r_sd.keys()):
                 student.span_zone_head.load_state_dict(student.zone_head.state_dict())
             zero_emb_rows = int((student.encoder.embeddings.word_embeddings.weight.detach().float().norm(dim=1) < 1e-6).sum().item())
             if zero_emb_rows > 100:
@@ -1787,7 +2099,7 @@ def run_train_mode(
             print(
                 f'[{arm_name}] Warm-started from {resume_student_ckpt} '
                 f'(missing={len(load_res.missing_keys)}, unexpected={len(load_res.unexpected_keys)}, '
-                f'span_refiner_mode={span_refiner_mode}, span_refiner_dim={span_refiner_dim})',
+                f'span_refiner_mode={eff_span_mode}, span_refiner_dim={eff_span_dim})',
                 flush=True,
             )
             if grad_checkpointing and (not freeze_backbone_for_span) and hasattr(student.encoder, 'gradient_checkpointing_enable'):
@@ -1809,8 +2121,21 @@ def run_train_mode(
                     student.encoder.gradient_checkpointing_enable()
 
             if spec.enable_ffn_qat:
-                attach_v11_ffn_qat(student, clip_val=6.0, qat_enabled=False)
+                attach_v11_ffn_qat(
+                    student,
+                    clip_val=6.0,
+                    qat_enabled=False,
+                    keep_clip_on_export=spec.ffn_keep_clip_on_export,
+                    skip_last_n_layers=spec.fp32_last_n_ffn_output,
+                    skip_ffn_layers=spec.fp32_ffn_output_layers,
+                    wrap_attn_output=spec.wrap_attn_output_qat,
+                    skip_attn_output_layers=spec.fp32_attn_output_layers,
+                )
 
+            if not freeze_backbone_for_span:
+                meta_svd = init_meta_embeddings_from_backbone_svd(student)
+                if meta_svd:
+                    print(f'[{arm_name}] Meta SVD init: {meta_svd}', flush=True)
             meta_pre = (
                 {}
                 if freeze_backbone_for_span
@@ -1823,7 +2148,7 @@ def run_train_mode(
                     _tok_meta_with_cap,
                     all_train_rows,
                     device,
-                    steps=150,
+                    steps=int(spec.meta_pre_distill_steps),
                 )
             )
             if meta_pre:
@@ -1895,10 +2220,19 @@ def run_train_mode(
         stop_arm = False
 
         if freeze_backbone_for_span:
-            span_pool = [r for r in train_rows if r.get('skills') and r.get('dataset_origin') != 'supplement_v2_fresh']
+            span_pool = [
+                r for r in train_rows
+                if r.get('skills')
+                and r.get('dataset_origin') != 'supplement_v2_fresh'
+                and not r.get('qf_only_supervise', False)
+            ]
             if not span_pool:
                 span_pool = all_train_rows
-            span_pool_weights = [1.4 if r.get('dataset_origin') == 'wave6_v101' else 1.0 for r in span_pool]
+            span_pool_weights = [
+                1.8 if r.get('dataset_origin') == 'wave7_v111'
+                else (1.4 if r.get('dataset_origin') == 'wave6_v101' else 1.0)
+                for r in span_pool
+            ]
             active_train_pool = span_pool
             active_weights = span_pool_weights
         else:
@@ -1981,6 +2315,18 @@ def run_train_mode(
                 ht_d = col['has_title'].to(device)
 
                 mode = ('ste' if is_stage2 else 'soft') if spec.enable_early_gate else 'none'
+                need_layer_align = (
+                    (teacher_model is not None)
+                    and (not freeze_backbone_for_span)
+                    and (not in_span_warmup)
+                    and bool(spec.layer_align_pairs)
+                    and (spec.layer_align_weight > 0.0 or spec.l7_var_reg_weight > 0.0)
+                )
+                collect_s_indices = (
+                    tuple(sorted({int(s_i) for s_i, _ in spec.layer_align_pairs}))
+                    if need_layer_align
+                    else None
+                )
                 with torch.cuda.amp.autocast(enabled=amp_enabled, dtype=torch.float16):
                     out = student(
                         student_ids,
@@ -1999,6 +2345,7 @@ def run_train_mode(
                         has_ind_raw=hind,
                         prune_mode=mode,
                         freeze_backbone_no_grad=freeze_backbone_for_span,
+                        collect_layer_indices=collect_s_indices,
                     )
 
                     loss = out['banded_span_scores'].sum() * 0.0
@@ -2022,7 +2369,18 @@ def run_train_mode(
                             t_ib[di, wpi] = ib_d[wi]
                             t_cm[di, wpi] = 1
                         with torch.no_grad():
-                            h_t, zl_t = teacher_model.encode_windows(t_ids, t_att, t_cm)
+                            if need_layer_align:
+                                enc_out_t = teacher_model.encoder(
+                                    input_ids=t_ids.reshape(B_d * K_d, L_d),
+                                    attention_mask=t_att.reshape(B_d * K_d, L_d),
+                                    output_hidden_states=True,
+                                )
+                                h_local_t = enc_out_t.last_hidden_state.reshape(B_d, K_d, L_d, -1)
+                                h_t = teacher_model.cross_chunk(h_local_t, t_att, t_cm)
+                                zl_t = teacher_model.zone_head(h_t)
+                            else:
+                                enc_out_t = None
+                                h_t, zl_t = teacher_model.encode_windows(t_ids, t_att, t_cm)
                             v_co_t = teacher_model.encode_short_text(
                                 torch.tensor(t_co_ids, dtype=torch.long, device=device),
                                 torch.tensor(t_co_att, dtype=torch.long, device=device),
@@ -2047,8 +2405,17 @@ def run_train_mode(
                             t_out['zone_logits'] = zl_t[idx_d, idx_w]
                             t_out['bio_logits'] = bio_t.reshape(B_d, K_d, L_d, -1)[idx_d, idx_w]
                             t_out['banded_span_scores'] = bs_t.reshape(B_d, K_d, L_d, -1)[idx_d, idx_w]
+                            t_out['h_fused'] = h_t[idx_d, idx_w]
+                            t_out['h_span'] = h_sp_t.reshape(B_d, K_d, L_d, -1)[idx_d, idx_w]
                             t_out['v_co'] = v_co_t
                             t_out['v_ind_raw'] = v_ind_t
+                            if need_layer_align and enc_out_t is not None and enc_out_t.hidden_states is not None:
+                                t_hs_all = enc_out_t.hidden_states
+                                t_out['layer_hidden_states'] = {
+                                    int(t_i): t_hs_all[int(t_i) + 1].reshape(B_d, K_d, L_d, -1)[idx_d, idx_w]
+                                    for _, t_i in spec.layer_align_pairs
+                                    if 0 <= int(t_i) + 1 < len(t_hs_all)
+                                }
                         if freeze_backbone_for_span:
                             d_res = compute_v11_distillation_loss(
                                 out,
@@ -2056,6 +2423,7 @@ def run_train_mode(
                                 logit_weight=0.0,
                                 hidden_weight=0.0,
                                 span_weight=2.0,
+                                span_hidden_weight=spec.span_hidden_weight,
                                 meta_weight=0.0,
                                 valid_span_mask=out.get('valid_band'),
                                 valid_token_mask=attn_d,
@@ -2067,6 +2435,7 @@ def run_train_mode(
                                 logit_weight=0.0,
                                 hidden_weight=0.0,
                                 span_weight=1.5,
+                                span_hidden_weight=spec.span_hidden_weight,
                                 meta_weight=0.0,
                                 valid_span_mask=out.get('valid_band'),
                                 valid_token_mask=attn_d,
@@ -2078,6 +2447,12 @@ def run_train_mode(
                                 logit_weight=(2.5 if has_resume else 1.0),
                                 hidden_weight=(1.0 if has_resume else 0.5),
                                 span_weight=(1.2 if has_resume else 1.5),
+                                l2_logit_boost=spec.l2_logit_boost,
+                                token_hidden_weight=spec.token_hidden_weight,
+                                span_hidden_weight=(0.5 * spec.span_hidden_weight),
+                                layer_align_pairs=spec.layer_align_pairs,
+                                layer_align_weight=spec.layer_align_weight,
+                                l7_var_reg_weight=spec.l7_var_reg_weight,
                                 meta_distill_proj=student.meta_distill_proj,
                                 meta_weight=0.5,
                                 has_co=hco,
@@ -2094,35 +2469,115 @@ def run_train_mode(
                         l2_targets = [num_l2 if r.get('is_oot') else l2_to_idx.get(r.get('role_id', ''), -1) for r in sub]
                         valid_l2 = [i for i, t in enumerate(l2_targets) if t >= 0]
                         if valid_l2:
-                            loss = loss + w_l2 * F.cross_entropy(out['l2_logits'][valid_l2], torch.tensor([l2_targets[i] for i in valid_l2], dtype=torch.long, device=device))
+                            l2_logits_sup = out['l2_logits'][valid_l2].float()
+                            if float(role_logit_adj_tau) > 0.0:
+                                l2_logits_sup = l2_logits_sup + float(role_logit_adj_tau) * l2_log_prior.unsqueeze(0)
+                            loss = loss + w_l2 * F.cross_entropy(l2_logits_sup, torch.tensor([l2_targets[i] for i in valid_l2], dtype=torch.long, device=device))
+                            if float(role_margin_weight) > 0.0:
+                                in_tax_l2 = [i for i in valid_l2 if l2_targets[i] < num_l2]
+                                if in_tax_l2:
+                                    l2_it = out['l2_logits'][in_tax_l2, :num_l2].float()
+                                    y_it = torch.tensor([l2_targets[i] for i in in_tax_l2], dtype=torch.long, device=device)
+                                    true_sc = l2_it.gather(1, y_it.unsqueeze(1))
+                                    masked_it = l2_it.scatter(1, y_it.unsqueeze(1), -1e4)
+                                    k_neg = min(3, max(1, num_l2 - 1))
+                                    top_neg = torch.topk(masked_it, k=k_neg, dim=-1).values
+                                    loss = loss + float(role_margin_weight) * F.softplus(1.0 - (true_sc - top_neg)).mean()
 
                         l1_targets = [num_l1 if r.get('is_oot') else l1_to_i.get(r.get('role_l1', ''), -1) for r in sub]
                         valid_l1 = [i for i, t in enumerate(l1_targets) if t >= 0]
                         if valid_l1:
                             loss = loss + 0.35 * F.cross_entropy(out['l1_logits'][valid_l1], torch.tensor([l1_targets[i] for i in valid_l1], dtype=torch.long, device=device))
 
-                        sec_targets = [l2_to_idx.get(r.get('secondary_l2_role', ''), -1) for r in sub]
+                        sec_targets = [(-1 if r.get('qf_only_supervise', False) else l2_to_idx.get(r.get('secondary_l2_role', ''), -1)) for r in sub]
                         valid_sec = [i for i, t in enumerate(sec_targets) if t >= 0]
                         if valid_sec:
                             loss = loss + 0.50 * F.cross_entropy(out['sec_l2_logits'][valid_sec], torch.tensor([sec_targets[i] for i in valid_sec], dtype=torch.long, device=device))
-                        hyb_valid = [i for i, r in enumerate(sub) if r.get('role_id') and not r.get('is_oot')]
+                        _SEN_GATE_NOISY_ORIGINS = {
+                            'wave5_50k_v99_al', 'wave5_5k_oot_v5_seed', 'wave4_10k_acl',
+                            'wave1_part04', 'supplement_v1_fresh',
+                        }
+                        _HYB_UNDER_ORIGINS = {'wave5_50k_v99_al', 'wave5_5k_oot_v5_seed'}
+                        _HYB_OVER_ORIGINS = {'wave2_50k_al', 'wave4_10k_acl', 'wave3_20k_targeted', 'wave6_v101'}
+                        _MGR_NOISY_ORIGINS = {
+                            'wave5_50k_v99_al', 'wave5_5k_oot_v5_seed',
+                            'wave1_part04', 'supplement_v1_fresh',
+                        }
+                        hyb_valid = [i for i, r in enumerate(sub) if (not r.get('qf_only_supervise', False)) and r.get('role_id') and not r.get('is_oot')]
                         if hyb_valid:
                             hyb_t = torch.tensor([1.0 if sub[i].get('secondary_l2_role') else 0.0 for i in hyb_valid], dtype=torch.float32, device=device)
-                            loss = loss + 0.35 * F.binary_cross_entropy_with_logits(
-                                out['hybrid_logit'][hyb_valid].float(), hyb_t, pos_weight=torch.tensor(1.8, device=device),
+                            hyb_bce = F.binary_cross_entropy_with_logits(
+                                out['hybrid_logit'][hyb_valid].float(),
+                                hyb_t,
+                                pos_weight=torch.tensor(float(hybrid_pos_weight), device=device),
+                                reduction='none',
                             )
+                            if mask_noisy_wave_tier1:
+                                hyb_w = torch.tensor(
+                                    [
+                                        1.5 if (sub[i].get('wave8_hyb_clean', False) or sub[i].get('wave9_hyb_clean', False))
+                                        else (
+                                            0.0 if sub[i].get('dataset_origin') in _HYB_UNDER_ORIGINS
+                                            else (0.4 if sub[i].get('dataset_origin') in _HYB_OVER_ORIGINS else 1.0)
+                                        )
+                                        for i in hyb_valid
+                                    ],
+                                    dtype=torch.float32,
+                                    device=device,
+                                )
+                                hyb_den = hyb_w.sum()
+                                if float(hyb_den.item()) > 0.0:
+                                    loss = loss + 0.35 * ((hyb_bce * hyb_w).sum() / hyb_den)
+                            else:
+                                loss = loss + 0.35 * hyb_bce.mean()
 
-                        vi_ind = [i for i, r in enumerate(sub) if r.get('industry_vertical') in ind_to_i]
+                        vi_ind = [i for i, r in enumerate(sub) if (not r.get('qf_only_supervise', False)) and r.get('industry_vertical') in ind_to_i]
                         if vi_ind:
-                            loss = loss + 0.90 * F.cross_entropy(
+                            ind_ce = F.cross_entropy(
                                 out['industry_logits'][vi_ind].float() + 0.40 * ind_log_prior.unsqueeze(0),
                                 torch.tensor([ind_to_i[sub[i]['industry_vertical']] for i in vi_ind], dtype=torch.long, device=device),
+                                reduction='none',
                             )
+                            if mask_noisy_wave_tier1:
+                                ind_w = torch.tensor(
+                                    [2.0 if sub[i].get('wave9_ind_clean', False) else 1.0 for i in vi_ind],
+                                    dtype=torch.float32,
+                                    device=device,
+                                )
+                                loss = loss + 0.90 * ((ind_ce * ind_w).sum() / ind_w.sum().clamp(min=1.0))
+                            else:
+                                loss = loss + 0.90 * ind_ce.mean()
 
-                        vi_sen_sup = [i for i, r in enumerate(sub) if r.get('sen_supervise', True) and r.get('seniority_level') is not None]
+                        vi_sen_sup = [i for i, r in enumerate(sub) if (not r.get('qf_only_supervise', False)) and r.get('sen_supervise', True) and r.get('seniority_level') is not None]
                         if vi_sen_sup:
-                            y_has_s = torch.tensor([0.0 if sub[i].get('seniority_level') == 'unspecified' else 1.0 for i in vi_sen_sup], dtype=torch.float32, device=device)
-                            loss = loss + 0.40 * F.binary_cross_entropy_with_logits(out['seniority_has_logit'][vi_sen_sup].float(), y_has_s)
+                            vi_sen_gate = (
+                                [
+                                    i for i in vi_sen_sup
+                                    if (
+                                        sub[i].get('wave8_sen_clean', False)
+                                        or sub[i].get('wave9_sen_clean', False)
+                                        or (sub[i].get('dataset_origin') not in _SEN_GATE_NOISY_ORIGINS)
+                                    )
+                                ]
+                                if mask_noisy_wave_tier1
+                                else vi_sen_sup
+                            )
+                            if vi_sen_gate:
+                                y_has_s = torch.tensor([0.0 if sub[i].get('seniority_level') == 'unspecified' else 1.0 for i in vi_sen_gate], dtype=torch.float32, device=device)
+                                sen_bce = F.binary_cross_entropy_with_logits(
+                                    out['seniority_has_logit'][vi_sen_gate].float(),
+                                    y_has_s,
+                                    reduction='none',
+                                )
+                                if mask_noisy_wave_tier1:
+                                    sen_w = torch.tensor(
+                                        [2.0 if (sub[i].get('wave8_sen_clean', False) or sub[i].get('wave9_sen_clean', False)) else 1.0 for i in vi_sen_gate],
+                                        dtype=torch.float32,
+                                        device=device,
+                                    )
+                                    loss = loss + 0.40 * ((sen_bce * sen_w).sum() / sen_w.sum().clamp(min=1.0))
+                                else:
+                                    loss = loss + 0.40 * sen_bce.mean()
                             vi_sen_spec = [i for i in vi_sen_sup if sub[i].get('seniority_level') in sen_to_i]
                             if vi_sen_spec:
                                 y_sp = torch.tensor([sen_to_i[sub[i]['seniority_level']] for i in vi_sen_spec], dtype=torch.long, device=device)
@@ -2132,11 +2587,28 @@ def run_train_mode(
                                 l_coral = F.binary_cross_entropy_with_logits(out['seniority_coral_logits'][vi_sen_spec].float(), coral_t)
                                 loss = loss + 0.50 * (0.5 * l_sc + 0.5 * l_coral)
 
-                        vi_m = [i for i, r in enumerate(sub) if r.get('mgr_supervise', True) and str(r.get('is_people_manager')).lower() in mgr_to_i]
+                        vi_m = [i for i, r in enumerate(sub) if (not r.get('qf_only_supervise', False)) and r.get('mgr_supervise', True) and str(r.get('is_people_manager')).lower() in mgr_to_i]
                         if vi_m:
-                            loss = loss + 0.85 * F.cross_entropy(out['manager_logits'][vi_m], torch.tensor([mgr_to_i[str(sub[i]['is_people_manager']).lower()] for i in vi_m], dtype=torch.long, device=device))
+                            mgr_ce = F.cross_entropy(
+                                out['manager_logits'][vi_m],
+                                torch.tensor([mgr_to_i[str(sub[i]['is_people_manager']).lower()] for i in vi_m], dtype=torch.long, device=device),
+                                reduction='none',
+                            )
+                            if mask_noisy_wave_tier1:
+                                mgr_w = torch.tensor(
+                                    [
+                                        2.0 if sub[i].get('wave9_mgr_clean', False)
+                                        else (0.25 if sub[i].get('dataset_origin') in _MGR_NOISY_ORIGINS else 1.0)
+                                        for i in vi_m
+                                    ],
+                                    dtype=torch.float32,
+                                    device=device,
+                                )
+                                loss = loss + 0.85 * ((mgr_ce * mgr_w).sum() / mgr_w.sum().clamp(min=1.0))
+                            else:
+                                loss = loss + 0.85 * mgr_ce.mean()
 
-                        vi_ai = [i for i, r in enumerate(sub) if r.get('ai_adoption_level') in ai_to_i]
+                        vi_ai = [i for i, r in enumerate(sub) if (not r.get('qf_only_supervise', False)) and r.get('ai_adoption_level') in ai_to_i]
                         if vi_ai:
                             y_ai = torch.tensor([ai_to_i[sub[i]['ai_adoption_level']] for i in vi_ai], dtype=torch.long, device=device)
                             ai_ce = F.cross_entropy(out['ai_logits'][vi_ai].float(), y_ai, reduction='none')
@@ -2146,6 +2618,9 @@ def run_train_mode(
                         vi_qf = [i for i, r in enumerate(sub) if r.get('quality_flag') in qf_to_i]
                         if vi_qf:
                             loss = loss + 0.35 * F.cross_entropy(out['quality_flag_logits'][vi_qf], torch.tensor([qf_to_i[sub[i]['quality_flag']] for i in vi_qf], dtype=torch.long, device=device))
+
+                        if float(spec.query_ortho_weight) > 0.0 and hasattr(student.shared_mq_pool, 'query_orthogonality_loss'):
+                            loss = loss + float(spec.query_ortho_weight) * student.shared_mq_pool.query_orthogonality_loss()
 
                     # Ground-truth PU-Banded Span Proposal + BIO Boundary supervision (sharp boundaries + Teacher high-conf lexicon ignore)
                     pu_loss_val = 0.0
@@ -2158,6 +2633,7 @@ def run_train_mode(
                             sub,
                             int(out['banded_span_scores'].shape[1]),
                             max_width=int(student.span_head.max_width),
+                            excluded_non_skills=excluded_non_skills or None,
                         )
                         y_sp_d = y_sp_t.to(device)
                         pu_ign_d = pu_ign_t.to(device)
@@ -2209,7 +2685,12 @@ def run_train_mode(
                         if (yc_t >= 0).any():
                             loss = loss + 0.50 * F.cross_entropy(cat_s.float(), yc_t, ignore_index=-100, label_smoothing=0.04)
                         if (ya_t >= 0).any():
-                            loss = loss + 0.60 * F.cross_entropy(asrt_s.float(), ya_t, ignore_index=-100, label_smoothing=0.02)
+                            asrt_w = (
+                                torch.tensor(spec.assertion_class_weights, dtype=torch.float32, device=device)
+                                if spec.assertion_class_weights is not None and len(spec.assertion_class_weights) == asrt_s.shape[-1]
+                                else None
+                            )
+                            loss = loss + 0.60 * F.cross_entropy(asrt_s.float(), ya_t, weight=asrt_w, ignore_index=-100, label_smoothing=0.02)
                         if teacher_model is not None:
                             tb_t = torch.tensor(tb_i, dtype=torch.long, device=device)
                             with torch.no_grad():
@@ -2329,6 +2810,17 @@ def run_train_mode(
             )
             if new12_test else {}
         )
+        sea_metrics = (
+            _eval_v11_split(
+                student,
+                sea_eval_rows[:500],
+                student_tok,
+                lambda texts: _tok_meta_with_cap(texts, student_tok, actual_vocab),
+                l2_to_idx,
+                device=device,
+            )
+            if sea_eval_rows else {}
+        )
         golden_metrics = (
             _eval_v11_golden(
                 student,
@@ -2365,7 +2857,7 @@ def run_train_mode(
 
         torch.save({'model_state_dict': student.state_dict(), 'config': cfg.to_dict()}, str(arm_dir / f'{arm_name}.pt'))
         print(
-            f'[{arm_name}] eval tier1={t1_metrics} v5_new12={n12_metrics} golden={golden_metrics} qf={qf_metrics}',
+            f'[{arm_name}] eval tier1={t1_metrics} v5_new12={n12_metrics} sea={sea_metrics} golden={golden_metrics} qf={qf_metrics}',
             flush=True,
         )
         manifest = export_v11_onnx_bundle(
@@ -2374,6 +2866,9 @@ def run_train_mode(
             arm_dir / 'onnx_bundle',
             quantize_int8=True,
             quantize_ffn_output=spec.quantize_ffn_output,
+            fp32_last_n_ffn_output=spec.fp32_last_n_ffn_output,
+            fp32_ffn_output_layers=spec.fp32_ffn_output_layers,
+            fp32_attn_output_layers=spec.fp32_attn_output_layers,
             keep_fp32=False,
         )
         pareto_results[arm_name] = {
@@ -2383,6 +2878,7 @@ def run_train_mode(
             'last_gate_telemetry': last_gate_telemetry,
             'tier1_eval': t1_metrics,
             'v5_new12_eval': n12_metrics,
+            'sea_eval': sea_metrics,
             'golden_eval': golden_metrics,
             'qf_eval': qf_metrics,
             'gate_sweep': gate_sweep,
@@ -2446,6 +2942,11 @@ def main() -> None:
     ap.add_argument('--freeze-backbone-for-span', action='store_true')
     ap.add_argument('--span-refiner-mode', choices=('mlp', 'hybrid_conv_attn'), default='mlp')
     ap.add_argument('--span-refiner-dim', type=int, default=256)
+    ap.add_argument('--role-logit-adj-tau', type=float, default=0.0)
+    ap.add_argument('--role-margin-weight', type=float, default=0.0)
+    ap.add_argument('--excluded-non-skills-json', type=Path, default=None)
+    ap.add_argument('--hybrid-pos-weight', type=float, default=1.35)
+    ap.add_argument('--mask-noisy-wave-tier1', action=argparse.BooleanOptionalAction, default=True)
     args = ap.parse_args()
 
     if args.mode == 'smoke':
@@ -2485,6 +2986,11 @@ def main() -> None:
             freeze_backbone_for_span=args.freeze_backbone_for_span,
             span_refiner_mode=args.span_refiner_mode,
             span_refiner_dim=args.span_refiner_dim,
+            role_logit_adj_tau=args.role_logit_adj_tau,
+            role_margin_weight=args.role_margin_weight,
+            excluded_non_skills_json=args.excluded_non_skills_json,
+            hybrid_pos_weight=args.hybrid_pos_weight,
+            mask_noisy_wave_tier1=args.mask_noisy_wave_tier1,
         )
     print(json.dumps(res, indent=2, ensure_ascii=False))
 

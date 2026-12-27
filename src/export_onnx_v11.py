@@ -17,6 +17,7 @@ import copy
 import inspect
 import json
 from pathlib import Path
+import re
 import shutil
 import time
 from typing import Any
@@ -217,31 +218,81 @@ class _OnnxDeepWrapperV11(nn.Module):
         return _pack_16_outputs(out)
 
 
-def _partition_nodes_v11(fp32_onnx_path: Path, *, quantize_ffn_output: bool = True) -> dict[str, list[str]]:
+def _partition_nodes_v11(
+    fp32_onnx_path: Path,
+    *,
+    quantize_ffn_output: bool = True,
+    fp32_last_n_ffn_output: int = 0,
+    fp32_ffn_output_layers: tuple[int, ...] | list[int] = (),
+    fp32_attn_output_layers: tuple[int, ...] | list[int] = (),
+) -> dict[str, list[str]]:
     proto = onnx.load(str(fp32_onnx_path))
     all_mm = [n.name for n in proto.graph.node if n.op_type in ('MatMul', 'Gemm') and n.name]
     head_nodes: list[str] = []
     ffn_out_nodes: list[str] = []
+    attn_out_nodes: list[str] = []
     encoder_nodes: list[str] = []
+    fp32_last_ffn_nodes: list[str] = []
+    fp32_attn_out_nodes: list[str] = []
+
+    fp32_ffn_set = {int(x) for x in fp32_ffn_output_layers}
+    fp32_attn_set = {int(x) for x in fp32_attn_output_layers}
+
+    layer_pat = re.compile(r'layer[._](\d+)', re.IGNORECASE)
+    max_layer_idx = -1
+    for name in all_mm:
+        low = name.lower()
+        if any(k in low for k in V11_EXTRA_HEAD_KEYWORDS) or ('encoder' not in low and 'layer.' not in low and 'layer_' not in low):
+            continue
+        m = layer_pat.search(low)
+        if m:
+            max_layer_idx = max(max_layer_idx, int(m.group(1)))
+    fp32_cutoff = (max_layer_idx + 1 - int(fp32_last_n_ffn_output)) if (fp32_last_n_ffn_output > 0 and max_layer_idx >= 0) else (max_layer_idx + 1)
 
     for name in all_mm:
         low = name.lower()
-        is_head = any(k in low for k in V11_EXTRA_HEAD_KEYWORDS) or ('encoder' not in low and 'layer.' not in low)
+        is_head = any(k in low for k in V11_EXTRA_HEAD_KEYWORDS) or ('encoder' not in low and 'layer.' not in low and 'layer_' not in low)
         if is_head:
             head_nodes.append(name)
             continue
+        is_attn_out = (
+            '/attention/output/dense/' in low
+            or '/attention/output/dense_' in low
+            or '.attention.output.dense' in low
+        )
+        if is_attn_out:
+            attn_out_nodes.append(name)
+            m = layer_pat.search(low)
+            layer_idx = int(m.group(1)) if m else -1
+            if layer_idx in fp32_attn_set:
+                head_nodes.append(name)
+                fp32_attn_out_nodes.append(name)
+                continue
         is_ffn_out = ('/output/dense/' in low or '/output/dense_' in low or '.output.dense' in low) and ('attention' not in low)
         if is_ffn_out:
             ffn_out_nodes.append(name)
-        if quantize_ffn_output or not is_ffn_out:
-            encoder_nodes.append(name)
-        else:
-            head_nodes.append(name)
+            m = layer_pat.search(low)
+            layer_idx = int(m.group(1)) if m else -1
+            if fp32_ffn_set:
+                if not quantize_ffn_output or layer_idx in fp32_ffn_set:
+                    head_nodes.append(name)
+                    if layer_idx in fp32_ffn_set:
+                        fp32_last_ffn_nodes.append(name)
+                    continue
+            elif not quantize_ffn_output or (fp32_last_n_ffn_output > 0 and layer_idx >= fp32_cutoff):
+                head_nodes.append(name)
+                if fp32_last_n_ffn_output > 0 and layer_idx >= fp32_cutoff:
+                    fp32_last_ffn_nodes.append(name)
+                continue
+        encoder_nodes.append(name)
 
     return {
         'all_mm': all_mm,
         'head_nodes': sorted(set(head_nodes)),
         'ffn_out_nodes': ffn_out_nodes,
+        'attn_out_nodes': attn_out_nodes,
+        'fp32_last_ffn_nodes': fp32_last_ffn_nodes,
+        'fp32_attn_out_nodes': fp32_attn_out_nodes,
         'encoder_to_quantize': encoder_nodes,
     }
 
@@ -251,13 +302,22 @@ def quantize_v11_onnx(
     int8_onnx_path: Path,
     *,
     quantize_ffn_output: bool = True,
+    fp32_last_n_ffn_output: int = 0,
+    fp32_ffn_output_layers: tuple[int, ...] | list[int] = (),
+    fp32_attn_output_layers: tuple[int, ...] | list[int] = (),
     reduce_range: bool = True,
-) -> dict[str, int | bool]:
+) -> dict[str, int | bool | list[int]]:
     prequant_path = int8_onnx_path.with_suffix('.prequant.onnx')
     try:
         proto = _convert_gemm_to_matmul_safe(onnx.load(str(fp32_onnx_path)))
         onnx.save(proto, str(prequant_path))
-        parts = _partition_nodes_v11(prequant_path, quantize_ffn_output=quantize_ffn_output)
+        parts = _partition_nodes_v11(
+            prequant_path,
+            quantize_ffn_output=quantize_ffn_output,
+            fp32_last_n_ffn_output=fp32_last_n_ffn_output,
+            fp32_ffn_output_layers=fp32_ffn_output_layers,
+            fp32_attn_output_layers=fp32_attn_output_layers,
+        )
         if parts['encoder_to_quantize']:
             quantize_dynamic(
                 model_input=str(prequant_path),
@@ -279,7 +339,12 @@ def quantize_v11_onnx(
         'quantized_encoder_nodes': len(parts['encoder_to_quantize']),
         'excluded_fp32_nodes': len(parts['head_nodes']),
         'ffn_out_nodes': len(parts['ffn_out_nodes']),
+        'fp32_last_ffn_nodes': len(parts['fp32_last_ffn_nodes']),
+        'fp32_attn_out_nodes': len(parts['fp32_attn_out_nodes']),
         'quantize_ffn_output': bool(quantize_ffn_output),
+        'fp32_last_n_ffn_output': int(fp32_last_n_ffn_output),
+        'fp32_ffn_output_layers': [int(x) for x in fp32_ffn_output_layers],
+        'fp32_attn_output_layers': [int(x) for x in fp32_attn_output_layers],
     }
 
 
@@ -330,6 +395,9 @@ def export_v11_onnx_bundle(
     export_mode: str = 'auto',
     quantize_int8: bool = True,
     quantize_ffn_output: bool = True,
+    fp32_last_n_ffn_output: int | None = None,
+    fp32_ffn_output_layers: tuple[int, ...] | list[int] | None = None,
+    fp32_attn_output_layers: tuple[int, ...] | list[int] | None = None,
     quantize_word_embeddings: bool = True,
     reduce_range: bool = True,
     keep_fp32: bool = True,
@@ -343,6 +411,17 @@ def export_v11_onnx_bundle(
     # Work on clean CPU copy with folded QAT weights
     base = copy.deepcopy(model).cpu().float().eval()
     folded = fold_v11_qat_for_export(base)
+    resolved_fp32_last_n = int(base.cfg.fp32_last_n_ffn_output) if fp32_last_n_ffn_output is None else int(fp32_last_n_ffn_output)
+    resolved_fp32_ffn_layers = (
+        tuple(int(x) for x in base.cfg.fp32_ffn_output_layers)
+        if fp32_ffn_output_layers is None
+        else tuple(int(x) for x in fp32_ffn_output_layers)
+    )
+    resolved_fp32_attn_layers = (
+        tuple(int(x) for x in base.cfg.fp32_attn_output_layers)
+        if fp32_attn_output_layers is None
+        else tuple(int(x) for x in fp32_attn_output_layers)
+    )
 
     if export_mode == 'auto':
         resolved_mode = 'split_meta_early_deep' if base.enable_early_gate else 'split_meta_main'
@@ -401,8 +480,18 @@ def export_v11_onnx_bundle(
             )
         rec: dict[str, Any] = {'fp32_path': str(fp32_p), 'fp32_stats': inspect_onnx_encoder_stats(fp32_p)}
         if quantize_int8:
+            is_meta = (stem == 'xdata_v11_meta_encoder')
+            eff_fp32_last_n = 0 if is_meta else resolved_fp32_last_n
+            eff_fp32_ffn_layers = () if is_meta else resolved_fp32_ffn_layers
+            eff_fp32_attn_layers = () if is_meta else resolved_fp32_attn_layers
             q_stat = quantize_v11_onnx(
-                fp32_p, int8_p, quantize_ffn_output=quantize_ffn_output, reduce_range=reduce_range,
+                fp32_p,
+                int8_p,
+                quantize_ffn_output=quantize_ffn_output,
+                fp32_last_n_ffn_output=eff_fp32_last_n,
+                fp32_ffn_output_layers=eff_fp32_ffn_layers,
+                fp32_attn_output_layers=eff_fp32_attn_layers,
+                reduce_range=reduce_range,
             )
             rec['int8_path'] = str(int8_p)
             rec['quant_summary'] = q_stat
@@ -546,6 +635,8 @@ def export_v11_onnx_bundle(
         'export_mode': resolved_mode,
         'use_int8': bool(quantize_int8),
         'quantize_ffn_output': bool(quantize_ffn_output),
+        'fp32_ffn_output_layers': list(resolved_fp32_ffn_layers),
+        'fp32_attn_output_layers': list(resolved_fp32_attn_layers),
         'folded_qat_layers': folded,
         'model_config': base.cfg.to_dict(),
         'output_names': CANONICAL_OUTPUT_NAMES_V11,
